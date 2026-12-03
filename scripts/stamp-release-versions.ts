@@ -34,15 +34,6 @@ for (const dir of targets) {
       }
     }
 
-    const peerDeps = pkg.peerDependencies as Record<string, string> | undefined;
-    if (peerDeps) {
-      for (const dep of Object.keys(peerDeps)) {
-        if (peerDeps[dep] === 'workspace:*' && dep === '@johto-ai/card-data') {
-          peerDeps[dep] = '>=0.1.0';
-        }
-      }
-    }
-
     await Bun.write(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   } catch {
     // Skip dirs without package.json (e.g. _template)

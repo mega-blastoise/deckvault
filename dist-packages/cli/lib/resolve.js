@@ -37,7 +37,8 @@ function resolveBinaries() {
   const suffix = platformSuffix();
   const cliPkg = resolvePackage(`@johto-ai/cli-${suffix}`);
   const mcpPkg = resolvePackage(`@johto-ai/mcp-server-${suffix}`);
-  const dataPkg = resolvePackage('@johto-ai/card-data');
+  // Card data is the @johto-ai/tcg-data snapshot published by pokemon-tcg-client.
+  const dataPkg = resolvePackage('@johto-ai/tcg-data');
 
   const cliBin = path.join(cliPkg, 'bin', 'johto');
   const mcpBin = path.join(mcpPkg, 'bin', 'pokemon-mcp-server');

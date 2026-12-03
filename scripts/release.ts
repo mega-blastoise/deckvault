@@ -48,12 +48,6 @@ const STREAMS: Record<string, Stream> = {
     tagPrefix: 'johto/v',
     versionCohorts: ['cli', 'mcpServer'],
     changelogCohorts: ['cli', 'mcpServer', 'internal']
-  },
-  'card-data': {
-    id: 'card-data',
-    tagPrefix: 'johto/card-data-v',
-    versionCohorts: ['cardData'],
-    changelogCohorts: ['cardData']
   }
 };
 
@@ -145,15 +139,15 @@ function checkWorkflowPublishArgs(): Check {
   if (!existsSync(dir)) return { name: 'workflows use safe npm publish', ok: true, detail: 'no workflows dir' };
 
   const offenders: string[] = [];
-  for (const file of ['release.yml', 'release-card-data.yml']) {
+  for (const file of ['release.yml']) {
     const path = join(dir, file);
     if (!existsSync(path)) continue;
     for (const [i, line] of readFileSync(path, 'utf-8').split('\n').entries()) {
       const m = /npm publish\s+(.*)$/.exec(line);
       if (!m) continue;
       // Only path-shaped positionals matter. Bare words are flag values
-      // (`--access public`), and it is specifically `dist-packages/card-data`
-      // — two slash-separated segments — that npm mistakes for a repo shortcut.
+      // (`--access public`). A two-segment path such as `dist-packages/cli` is
+      // what npm mistakes for a repo shortcut.
       const args = m[1]!.split(/\s+/);
       const paths = args.filter(
         (a, idx) => a && !a.startsWith('-') && !args[idx - 1]?.startsWith('--') && (a.includes('/') || a.startsWith('.'))
