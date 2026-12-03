@@ -17,7 +17,7 @@ const skipReason = !MCP_AVAILABLE
   ? 'MCP release binary not found — run: cargo build --release --manifest-path apps/mcp-server/Cargo.toml'
   : DB_PATH
     ? 'tcg-data snapshot not found at ' + DB_PATH
-    : 'DATABASE_PATH not set to a @johto-ai/tcg-data snapshot';
+    : 'no @johto-ai/tcg-data snapshot (run bun install, or set DATABASE_PATH)';
 
 // Temp files written by tests that need malformed decks
 const tmpDir = import.meta.dir;

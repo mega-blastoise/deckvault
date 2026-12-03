@@ -44,6 +44,25 @@ jobs:
       - run: bun run --filter=@pokemon/deck-cli build
       - run: bun run test
 
+  johto-smoke:
+    # End-to-end Johto pipeline: built MCP server + deck-cli against the published
+    # @johto-ai/tcg-data snapshot that `bun install` fetches for @johto-ai/cli.
+    name: Johto smoke (MCP + deck-cli on @johto-ai/tcg-data)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.5"
+      - uses: dtolnay/rust-toolchain@1.92.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mcp-server
+      - run: bun install
+      - run: cargo build --release --manifest-path apps/mcp-server/Cargo.toml
+      - run: bun run --filter=@pokemon/deck-cli build
+      - run: bun test __tests__/deck-cli/smoke
+
   smoke-build:
     name: Smoke build (linux-x64 binary + Docker image)
     runs-on: ubuntu-latest

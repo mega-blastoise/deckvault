@@ -4,12 +4,16 @@ import { join, resolve } from 'node:path';
 
 export const MONOREPO_ROOT = resolve(join(import.meta.dir, '../../..'));
 
-// The MCP server reads a @johto-ai/tcg-data snapshot (built by pokemon-tcg-client),
-// not the legacy root database/pokemon-data.sqlite3.db. There is no in-repo default:
-// set DATABASE_PATH (or JOHTO_DB_PATH) to a snapshot's pokemon-data.sqlite3.db, or
-// the database-dependent phases skip.
+// The MCP server reads a @johto-ai/tcg-data snapshot (published by pokemon-tcg-client),
+// not the legacy root database/pokemon-data.sqlite3.db. `bun install` fetches it as a
+// dependency of the @johto-ai/cli workspace; DATABASE_PATH or JOHTO_DB_PATH overrides
+// it. If neither resolves to a file, the database-dependent phases skip.
+export const INSTALLED_SNAPSHOT = join(
+  MONOREPO_ROOT,
+  'dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db'
+);
 export const DB_PATH =
-  process.env['DATABASE_PATH'] ?? process.env['JOHTO_DB_PATH'] ?? '';
+  process.env['DATABASE_PATH'] ?? process.env['JOHTO_DB_PATH'] ?? INSTALLED_SNAPSHOT;
 
 export const DECK_PATH = join(
   MONOREPO_ROOT,

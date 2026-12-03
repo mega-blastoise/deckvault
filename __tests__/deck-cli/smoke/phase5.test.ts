@@ -22,7 +22,7 @@ const skip = !CLI_AVAILABLE || !MCP_AVAILABLE || !DB_AVAILABLE;
 const skipReason = [
   !CLI_AVAILABLE && 'CLI binary missing (bun run build in apps/deck-cli)',
   !MCP_AVAILABLE && 'MCP binary missing (cargo build --release in apps/mcp-server)',
-  !DB_AVAILABLE  && 'DATABASE_PATH not set to a @johto-ai/tcg-data snapshot',
+  !DB_AVAILABLE  && 'no @johto-ai/tcg-data snapshot (run bun install, or set DATABASE_PATH)',
 ].filter(Boolean).join('; ');
 
 // ── No-deck browser mode ──────────────────────────────────────────────────────
