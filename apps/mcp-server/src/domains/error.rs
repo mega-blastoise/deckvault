@@ -18,6 +18,9 @@ pub enum DomainError {
         source: serde_json::Error,
     },
 
+    #[error("Unsupported card database: {0}")]
+    UnsupportedSnapshot(String),
+
     #[error("Lock poisoned: {0}")]
     Lock(String),
 

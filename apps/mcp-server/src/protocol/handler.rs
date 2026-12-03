@@ -1,6 +1,7 @@
 use crate::protocol::jsonrpc;
 use crate::protocol::jsonrpc::*;
 use crate::protocol::mcp::*;
+use crate::protocol::prompts;
 
 use crate::registry::ToolRegistry;
 
@@ -75,6 +76,8 @@ impl Handler {
             "ping" => self.handle_ping(request),
             "tools/list" => self.handle_tools_list(request),
             "tools/call" => self.handle_tools_call(request).await,
+            "prompts/list" => self.success_response(request, prompts::list()),
+            "prompts/get" => self.handle_prompts_get(request),
             _ => self.method_not_found(request),
         }
     }
@@ -85,6 +88,7 @@ impl Handler {
             capabilities: ServerCapabilities {
                 tools: Some(ToolsCapability { list_changed: None }),
                 resources: None,
+                prompts: Some(PromptsCapability { list_changed: None }),
             },
             server_info: ServerInfo {
                 name: "pokemon-mcp-server".to_string(),
@@ -100,6 +104,21 @@ impl Handler {
             }),
             (None, _) => self.invalid_request(request),
             (_, Err(e)) => self.internal_error(request, &e.to_string()),
+        }
+    }
+
+    fn handle_prompts_get(&self, request: &JsonRpcRequest) -> JsonRpcMessage {
+        let params = match &request.params {
+            Some(p) => p,
+            None => return self.invalid_params(request, "Missing params"),
+        };
+        let name = match params.get("name").and_then(|v| v.as_str()) {
+            Some(n) => n,
+            None => return self.invalid_params(request, "Missing 'name' in params"),
+        };
+        match prompts::get(name, params.get("arguments")) {
+            Some(result) => self.success_response(request, result),
+            None => self.invalid_params(request, &format!("Unknown prompt: {name}")),
         }
     }
 

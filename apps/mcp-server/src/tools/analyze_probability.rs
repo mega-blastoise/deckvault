@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -6,7 +5,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::domains::db::Database;
-use crate::domains::deck::parse_deck_file;
+use crate::domains::deck::{deck_from_arguments, deck_input_schema_properties};
 use crate::protocol::mcp::{CallToolResult, Content};
 use crate::registry::tool::{Tool, ToolError};
 
@@ -92,29 +91,16 @@ impl Tool for AnalyzeProbabilityTool {
     }
 
     fn input_schema(&self) -> Value {
-        json!({
-            "type": "object",
-            "required": ["path"],
-            "properties": {
-                "path": {
-                    "type": "string",
-                    "description": "Absolute or relative path to the deck TOML or JSON file"
-                },
-                "spotlight": {
-                    "type": "array",
-                    "items": { "type": "string" },
-                    "description": "Optional list of card IDs to highlight at the top of the report"
-                }
-            }
-        })
+        let mut properties = deck_input_schema_properties();
+        properties["spotlight"] = json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional list of card IDs to highlight at the top of the report"
+        });
+        json!({ "type": "object", "properties": properties })
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {
-        let path_str = arguments
-            .get("path")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| ToolError::InvalidArguments("path is required".to_string()))?;
-
         let spotlight_ids: Vec<String> = arguments
             .get("spotlight")
             .and_then(|v| v.as_array())
@@ -125,10 +111,8 @@ impl Tool for AnalyzeProbabilityTool {
             })
             .unwrap_or_default();
 
-        let path = Path::new(path_str);
-        let deck_file = parse_deck_file(path).map_err(|e| {
-            ToolError::ExecutionFailed(format!("Failed to parse deck file: {e}"))
-        })?;
+        let deck_file =
+            deck_from_arguments(&arguments, &self.db).map_err(ToolError::InvalidArguments)?;
 
         let n: u64 = deck_file.cards.iter().map(|c| u64::from(c.quantity)).sum();
         let complete = n == 60;

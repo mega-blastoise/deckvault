@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 
 import { stringify } from 'smol-toml';
 
-import { buildSystemPrompt } from '../agent/prompt';
+import { buildSystemPrompt, loadCoachRules } from '../agent/prompt';
 import { runAgentTurn } from '../agent/loop';
 import { loadAndEnrichDeck } from '../deck/loader';
 import { resolveDecklist } from '../deck/decklist';
@@ -262,7 +262,7 @@ export function startDeckServer(options: DeckServerOptions): { port: number; clo
           const decks = deck
             ? [await loadAndEnrichDeck(resolveDeckPath(decksDir, deck), mcp)]
             : [];
-          const systemPrompt = buildSystemPrompt(decks);
+          const systemPrompt = buildSystemPrompt(await loadCoachRules(mcp), decks);
 
           const { renderer, stream } = createWebRenderer(message);
           // start() emits the session event carrying provider and model. The

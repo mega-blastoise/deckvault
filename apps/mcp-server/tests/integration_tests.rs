@@ -2,13 +2,13 @@
 ///
 /// Each test spawns the compiled binary, sends JSON-RPC over stdin,
 /// and reads the response from stdout. The DATABASE_PATH env var is set
-/// to the test database bundled in the repo.
+/// to the tcg-data fixture cut by tests/fixtures/build_fixture.py.
 use std::io::Write;
 use std::process::{Command, Stdio};
 
 const DB_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/database/pokemon-data.sqlite3.db"
+    "/tests/fixtures/tcg-data-mini.sqlite3.db"
 );
 
 /// Build the binary once via `cargo build` before running tests.
@@ -91,7 +91,7 @@ fn tools_list_returns_all_pokemon_tools() {
     let response = proc.send(r#"{"jsonrpc":"2.0","method":"tools/list","id":3}"#);
     let json: serde_json::Value = serde_json::from_str(&response).unwrap();
     let tools = json["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 9, "expected exactly 9 tools, got {}", tools.len());
+    assert_eq!(tools.len(), 10, "expected exactly 10 tools, got {}", tools.len());
 
     let names: Vec<&str> = tools
         .iter()
@@ -105,6 +105,7 @@ fn tools_list_returns_all_pokemon_tools() {
     assert!(names.contains(&"get_price_info"), "missing get_price_info");
     assert!(names.contains(&"load_deck"), "missing load_deck");
     assert!(names.contains(&"validate_deck"), "missing validate_deck");
+    assert!(names.contains(&"import_decklist"), "missing import_decklist");
     assert!(
         names.contains(&"analyze_deck_probability"),
         "missing analyze_deck_probability"
@@ -245,7 +246,7 @@ format = "standard"
 regulation_marks = ["H", "I", "J"]
 
 [[cards]]
-id = "ex2-88"
+id = "ex2-86"
 quantity = 4
 
 [[cards]]
@@ -278,12 +279,236 @@ quantity = 52
         .collect();
 
     assert!(
-        flagged.contains(&"ex2-88"),
-        "a 2003 printing with no mark is not Standard legal: {flagged:?}"
+        flagged.contains(&"ex2-86"),
+        "a 2003 printing with no mark and no H/I/J reprint is not Standard legal: {flagged:?}"
     );
     assert!(!flagged.contains(&"me1-125"), "mark I is legal: {flagged:?}");
     assert!(
         !flagged.contains(&"sve-2"),
         "Basic Energy is always legal: {flagged:?}"
     );
+}
+
+/// Validate an inline TOML deck through the stdio server and return the report.
+fn validate_toml(tag: &str, toml: &str) -> serde_json::Value {
+    let path = std::env::temp_dir().join(format!("johto-{tag}-{}.toml", std::process::id()));
+    std::fs::write(&path, toml).unwrap();
+    let mut proc = McpProcess::spawn();
+    let response = proc.send(&format!(
+        r#"{{"jsonrpc":"2.0","method":"tools/call","id":21,"params":{{"name":"validate_deck","arguments":{{"path":"{}"}}}}}}"#,
+        path.display()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let json: serde_json::Value = serde_json::from_str(&response).unwrap();
+    let text = json["result"]["content"][0]["text"].as_str().unwrap().to_string();
+    serde_json::from_str(&text).unwrap()
+}
+
+fn rules(report: &serde_json::Value) -> Vec<String> {
+    report["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v["rule"].as_str().map(str::to_string))
+        .collect()
+}
+
+#[test]
+fn validate_deck_applies_reprint_rule_to_old_printings() {
+    // ex2-88 is the 2003 Rare Candy (no mark); Rare Candy has an I-mark reprint (me1-125).
+    let report = validate_toml(
+        "reprint",
+        r#"name = "reprint fixture"
+format = "standard"
+regulation_marks = ["H", "I", "J"]
+
+[[cards]]
+id = "ex2-88"
+quantity = 2
+
+[[cards]]
+id = "me1-125"
+quantity = 2
+
+[[cards]]
+id = "sve-2"
+quantity = 56
+"#,
+    );
+    let flagged: Vec<&str> = report["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["rule"] == "LEGALITY")
+        .filter_map(|v| v["cardId"].as_str())
+        .collect();
+    assert!(!flagged.contains(&"ex2-88"), "same-name H/I/J reprint makes it legal: {flagged:?}");
+}
+
+#[test]
+fn validate_deck_counts_copies_by_name_across_printings() {
+    // 3 + 2 Rare Candy across two printings = 5 copies of one name → R4.
+    let report = validate_toml(
+        "copies",
+        r#"name = "copies fixture"
+format = "standard"
+regulation_marks = ["H", "I", "J"]
+
+[[cards]]
+id = "me1-125"
+quantity = 3
+
+[[cards]]
+id = "me1-175"
+quantity = 2
+
+[[cards]]
+id = "sve-2"
+quantity = 55
+"#,
+    );
+    assert!(rules(&report).contains(&"R4".to_string()), "{report}");
+    assert!(rules(&report).contains(&"R7".to_string()), "no Basic Pokémon → R7: {report}");
+}
+
+#[test]
+fn validate_deck_allows_at_most_one_ace_spec() {
+    let report = validate_toml(
+        "acespec",
+        r#"name = "ace spec fixture"
+format = "standard"
+regulation_marks = ["H", "I", "J"]
+
+[[cards]]
+id = "sv5-141"
+quantity = 1
+
+[[cards]]
+id = "sv5-152"
+quantity = 1
+
+[[cards]]
+id = "sve-2"
+quantity = 58
+"#,
+    );
+    assert!(rules(&report).contains(&"R8".to_string()), "two ACE SPECs → R8: {report}");
+}
+
+// ── step 3: prompts, import_decklist, inline decks ──────────────────────────
+
+/// Send one JSON-RPC request built with serde_json and return the parsed response.
+fn rpc(method: &str, params: serde_json::Value) -> serde_json::Value {
+    let mut proc = McpProcess::spawn();
+    let msg = serde_json::json!({ "jsonrpc": "2.0", "id": 99, "method": method, "params": params });
+    serde_json::from_str(&proc.send(&msg.to_string())).unwrap()
+}
+
+/// Call a tool and parse its JSON text content.
+fn tool(name: &str, arguments: serde_json::Value) -> (bool, serde_json::Value) {
+    let res = rpc("tools/call", serde_json::json!({ "name": name, "arguments": arguments }));
+    let result = &res["result"];
+    let text = result["content"][0]["text"].as_str().unwrap().to_string();
+    let is_error = result["isError"].as_bool().unwrap_or(false);
+    (is_error, serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text)))
+}
+
+#[test]
+fn initialize_advertises_prompts_and_deck_coach_is_served() {
+    let init = rpc(
+        "initialize",
+        serde_json::json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"0"}}),
+    );
+    assert!(init["result"]["capabilities"]["prompts"].is_object(), "{init}");
+
+    let list = rpc("prompts/list", serde_json::json!({}));
+    assert_eq!(list["result"]["prompts"][0]["name"], "deck_coach");
+
+    let got = rpc("prompts/get", serde_json::json!({ "name": "deck_coach" }));
+    let text = got["result"]["messages"][0]["content"]["text"].as_str().unwrap();
+    assert!(text.contains("Regulation marks H, I, J are legal"), "rules present");
+    assert!(text.contains("Never recommend"), "rotated-card guard present");
+    assert!(!text.contains("Session deck"), "no deck section without an argument");
+
+    let seeded = rpc(
+        "prompts/get",
+        serde_json::json!({ "name": "deck_coach", "arguments": { "decklist": "4 Rare Candy" } }),
+    );
+    let text = seeded["result"]["messages"][0]["content"]["text"].as_str().unwrap();
+    assert!(text.contains("## Session deck") && text.contains("4 Rare Candy"));
+
+    let unknown = rpc("prompts/get", serde_json::json!({ "name": "nope" }));
+    assert!(unknown["error"].is_object(), "unknown prompt is a JSON-RPC error: {unknown}");
+}
+
+#[test]
+fn import_decklist_resolves_ptcgl_lines_and_reports_every_problem() {
+    let list = "Pokémon: 1\n1 Mew ex 30C 66\n\nTrainer: 2\n3 Boss's Orders PAL 172\n4 Rare Candy\n\n\
+                Energy: 1\n2 Basic {R} Energy MEE 2\nthis is not a card line\n\nTotal Cards: 10";
+    let (is_error, body) = tool("import_decklist", serde_json::json!({ "decklist": list, "name": "t" }));
+    assert!(!is_error, "{body}");
+    let lines = body["lines"].as_array().unwrap();
+    let by_raw = |needle: &str| lines.iter().find(|l| l["raw"].as_str().unwrap().contains(needle)).unwrap();
+
+    // "30C" is shared by me55 and me55c; the name picks me55.
+    assert_eq!(by_raw("Mew ex")["cardId"], "me55-66");
+    assert_eq!(by_raw("Mew ex")["resolution"], "exact");
+    // PAL Boss's Orders is printed "(Ghetsis)", mark G; legal via the I-mark reprint.
+    let boss = by_raw("Boss's Orders");
+    assert_eq!(boss["cardId"], "sv2-172");
+    assert!(boss["problem"].is_null() && boss["warning"].as_str().unwrap().contains("reprint"), "{boss}");
+    // Name-only → newest Standard-legal printing.
+    let candy = by_raw("Rare Candy");
+    assert_eq!(candy["resolution"], "by_name");
+    assert!(["I", "J", "H"].contains(&candy["regulationMark"].as_str().unwrap()), "{candy}");
+    // PTCGL energy symbol + an energy set the data lacks → resolved by name, no warning.
+    let energy = by_raw("Energy MEE");
+    assert_eq!(energy["resolvedName"], "Basic Fire Energy");
+    assert!(energy["warning"].is_null(), "{energy}");
+    // Garbage is reported, never dropped.
+    let junk = by_raw("not a card line");
+    assert!(junk["cardId"].is_null() && junk["problem"].is_string());
+    assert_eq!(body["unresolvedLines"], 1);
+    assert_eq!(body["totalCards"], 10);
+    assert!(body["toml"].as_str().unwrap().contains("id = \"me55-66\""));
+    // Headers are not cards.
+    assert!(!lines.iter().any(|l| l["name"] == "Pokémon" || l["name"] == "Total Cards"));
+}
+
+#[test]
+fn deck_tools_accept_inline_decks_and_apply_the_parenthetical_name_rule() {
+    // 3 Boss's Orders (Ghetsis) + 2 Boss's Orders = 5 copies of one name → R4,
+    // and the G-mark Ghetsis printing is legal through the reprint.
+    let deck = serde_json::json!({ "cards": [
+        { "id": "sv2-172", "quantity": 3 },
+        { "id": "me1-114", "quantity": 2 },
+        { "id": "me1-104", "quantity": 4 },
+        { "id": "sve-2", "quantity": 51 }
+    ]});
+    let (is_error, report) = tool("validate_deck", serde_json::json!({ "deck": deck }));
+    assert!(!is_error, "{report}");
+    assert!(rules(&report).contains(&"R4".to_string()), "{report}");
+    assert!(!rules(&report).contains(&"LEGALITY".to_string()), "{report}");
+
+    let (is_error, loaded) = tool("load_deck", serde_json::json!({ "deck": deck }));
+    assert!(!is_error);
+    assert_eq!(loaded["totalCards"], 60);
+    assert_eq!(loaded["name"], "Inline deck");
+
+    let (is_error, odds) = tool("analyze_deck_probability", serde_json::json!({ "deck": deck }));
+    assert!(!is_error, "{odds}");
+    assert_eq!(odds["deckSize"], 60);
+}
+
+#[test]
+fn deck_tools_reject_ambiguous_or_unresolvable_input() {
+    let (is_error, msg) = tool("validate_deck", serde_json::json!({}));
+    assert!(is_error && msg.as_str().unwrap().contains("exactly one of"), "{msg}");
+
+    let (is_error, msg) = tool(
+        "validate_deck",
+        serde_json::json!({ "decklist": "4 Rare Candy\n2 Totally Made Up Card" }),
+    );
+    assert!(is_error, "{msg}");
+    assert!(msg.as_str().unwrap().contains("Totally Made Up Card"), "names the bad line: {msg}");
 }

@@ -53,11 +53,12 @@ describe.skipIf(skip)(`Phase 3 — CLI application guards${skip ? ` (SKIP: ${ski
     expect(output).toMatch(/required/i);
   });
 
-  test('--provider chrome --dry-run exits non-zero with "not applicable"', () => {
+  test('--provider chrome --dry-run exits non-zero and points to --browser', () => {
     const { stdout, stderr, exitCode } = runCli(['--provider', 'chrome', '--dry-run']);
     const output = stdout + stderr;
     expect(exitCode).not.toBe(0);
-    expect(output).toMatch(/not applicable/i);
+    expect(output).toMatch(/has been removed/i);
+    expect(output).toContain('--browser');
   });
 
   test('missing ANTHROPIC_API_KEY exits non-zero with clear message (REPL mode)', () => {
@@ -93,18 +94,20 @@ describe('Phase 3b — Subcommand form guards', () => {
     expect(output).toMatch(/required/i);
   });
 
-  test('run --provider chrome --dry-run exits non-zero with "not applicable"', () => {
+  test('run --provider chrome --dry-run exits non-zero and points to --browser', () => {
     const { stdout, stderr, exitCode } = runCliFromSource(['run', '--provider', 'chrome', '--dry-run']);
     const output = stdout + stderr;
     expect(exitCode).not.toBe(0);
-    expect(output).toMatch(/not applicable/i);
+    expect(output).toMatch(/has been removed/i);
+    expect(output).toContain('--browser');
   });
 
-  test('run --stats --provider chrome exits non-zero with "not applicable"', () => {
+  test('run --stats --provider chrome exits non-zero and points to --browser', () => {
     const { stdout, stderr, exitCode } = runCliFromSource(['run', '--stats', '--provider', 'chrome']);
     const output = stdout + stderr;
     expect(exitCode).not.toBe(0);
-    expect(output).toMatch(/not applicable/i);
+    expect(output).toMatch(/has been removed/i);
+    expect(output).toContain('--browser');
   });
 
   test('johto --help output includes subcommand names', () => {

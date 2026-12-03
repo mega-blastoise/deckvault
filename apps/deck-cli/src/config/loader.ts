@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parse, stringify } from 'smol-toml';
 import * as z from 'zod/mini';
@@ -42,12 +42,32 @@ export async function saveConfig(config: JohtoConfig): Promise<void> {
   await writeFile(path, toml, 'utf-8');
 }
 
+/**
+ * Resolve the @johto-ai/tcg-data SQLite snapshot the MCP server should read.
+ *
+ * `JOHTO_DB_PATH` (or `paths.card_data` in config) may point at either the
+ * `pokemon-data.sqlite3.db` file itself or the snapshot's `manifest.json`, in
+ * which case `database.path` is resolved relative to the manifest.
+ */
 export async function resolveDbPath(): Promise<string | undefined> {
-  const envPath = process.env['JOHTO_DB_PATH'];
-  if (envPath) return envPath;
+  const configured = process.env['JOHTO_DB_PATH'] ?? (await loadConfig()).paths?.card_data;
+  if (!configured) return undefined;
+  return configured.endsWith('.json') ? resolveManifestDatabase(configured) : configured;
+}
 
-  const config = await loadConfig();
-  return config.paths?.card_data;
+async function resolveManifestDatabase(manifestPath: string): Promise<string> {
+  try {
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf-8')) as {
+      database?: { path?: string };
+    };
+    const relative = manifest.database?.path;
+    if (typeof relative === 'string' && relative.length > 0) {
+      return isAbsolute(relative) ? relative : join(dirname(manifestPath), relative);
+    }
+  } catch {
+    // Fall through: callers report a missing/invalid database at this path.
+  }
+  return manifestPath;
 }
 
 export async function resolveMcpServerPath(): Promise<string | undefined> {

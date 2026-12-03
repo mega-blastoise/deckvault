@@ -4,7 +4,7 @@ import { resolveDefaultMcpPath } from '../args';
 import { createRenderer, selectRendererMode } from '../render';
 import { loadAndEnrichDeck } from '../deck/loader';
 import { McpClient } from '../mcp/client';
-import { buildSystemPrompt } from '../agent/prompt';
+import { buildSystemPrompt, loadCoachRules } from '../agent/prompt';
 import { runAgentTurn } from '../agent/loop';
 import { formatProbabilityReport } from '../probability/format';
 import { loadConfig, resolveDbPath } from '../config/loader';
@@ -63,10 +63,8 @@ function preflightCardData(dbPath: string | undefined): void {
   const lines = [
     `Error: card database not found at ${dbPath}`,
     '',
-    'To install the bundled database:',
-    '  npm install -g @johto-ai/card-data@latest',
-    '',
-    'Or set JOHTO_DB_PATH to the path of your pokemon-data.sqlite3.db.',
+    'johto reads a @johto-ai/tcg-data snapshot built by pokemon-tcg-client.',
+    'Set JOHTO_DB_PATH to its pokemon-data.sqlite3.db or manifest.json.',
     'Run `johto doctor` to diagnose further.',
   ];
   console.error(lines.join('\n'));
@@ -201,7 +199,7 @@ export async function runCommand(options: RunOptions): Promise<void> {
       return;
     }
 
-    const systemPrompt = buildSystemPrompt(decks);
+    const systemPrompt = buildSystemPrompt(await loadCoachRules(mcp), decks);
 
     // `--dry-run` is documented as "print system prompt and exit", so it prints
     // the prompt even alongside `--stats`. Exiting inside the stats block above

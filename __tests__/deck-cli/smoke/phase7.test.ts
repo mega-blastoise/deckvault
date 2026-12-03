@@ -82,16 +82,17 @@ describe.skipIf(!MCP_AVAILABLE || !DB_AVAILABLE)(
       expect(output).toMatch(/Config file/i);
     });
 
-    test('doctor output contains "Anthropic API key" check row', () => {
+    test('doctor output contains the active provider and its "Credential" check row', () => {
       const { stdout, stderr } = runCliFromSource(['doctor'], withDoctor());
       const output = stdout + stderr;
-      expect(output).toMatch(/Anthropic API key/i);
+      expect(output).toMatch(/Active provider:/i);
+      expect(output).toMatch(/Credential/i);
     });
 
-    test('doctor output contains "Network" check row', () => {
+    test('doctor output contains the provider "Endpoint" check row', () => {
       const { stdout, stderr } = runCliFromSource(['doctor'], withDoctor());
       const output = stdout + stderr;
-      expect(output).toMatch(/Network/i);
+      expect(output).toMatch(/Endpoint/i);
     });
 
     test('doctor exits non-zero when JOHTO_MCP_SERVER_PATH points to non-existent binary', () => {
@@ -102,7 +103,7 @@ describe.skipIf(!MCP_AVAILABLE || !DB_AVAILABLE)(
       expect(exitCode).not.toBe(0);
     });
 
-    test('doctor "Card database" row shows card count from pokemon_cards table > 10000', () => {
+    test('doctor "Card database" row shows the tcg-data snapshot card count > 10000', () => {
       const { stdout, stderr } = runCliFromSource(['doctor'], withDoctor());
       const output = stdout + stderr;
       const match = output.match(/Card database[^\n]*?(\d+)\s+cards/i);

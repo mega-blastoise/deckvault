@@ -1,11 +1,12 @@
-use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use crate::domains::db::Database;
-use crate::domains::deck::{parse_deck_file, EnrichedDeck, EnrichedDeckCard};
+use crate::domains::deck::{
+    deck_from_arguments, deck_input_schema_properties, EnrichedDeck, EnrichedDeckCard,
+};
 use crate::protocol::mcp::{CallToolResult, Content};
 use crate::registry::tool::{Tool, ToolError};
 
@@ -26,34 +27,18 @@ impl Tool for LoadDeckTool {
     }
 
     fn description(&self) -> &str {
-        "Load a deck file (.toml or .json) from the given path. Returns the full deck \
-         with each card enriched from the card database (name, HP, attacks, abilities, \
-         regulation mark, set). Use this at the start of a session to load context."
+        "Load a deck and return it with each card enriched from the card database (name, \
+         HP, attacks, abilities, regulation mark, set). Pass the deck as `path` (TOML/JSON \
+         file), inline `deck`, or pasted `decklist`. Use this at the start of a session."
     }
 
     fn input_schema(&self) -> Value {
-        json!({
-            "type": "object",
-            "required": ["path"],
-            "properties": {
-                "path": {
-                    "type": "string",
-                    "description": "Absolute or relative path to the deck TOML or JSON file"
-                }
-            }
-        })
+        json!({ "type": "object", "properties": deck_input_schema_properties() })
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {
-        let path_str = arguments
-            .get("path")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| ToolError::InvalidArguments("path is required".to_string()))?;
-
-        let path = Path::new(path_str);
-        let deck_file = parse_deck_file(path).map_err(|e| {
-            ToolError::ExecutionFailed(format!("Failed to parse deck file: {e}"))
-        })?;
+        let deck_file =
+            deck_from_arguments(&arguments, &self.db).map_err(ToolError::InvalidArguments)?;
 
         let mut enriched_cards = Vec::new();
         for entry in &deck_file.cards {

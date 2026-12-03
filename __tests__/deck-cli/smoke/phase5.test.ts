@@ -1,7 +1,7 @@
 /**
  * Phase 5 — Browser mode HTTP server (SPEC_05)
  *
- * Starts the CLI in --provider chrome mode, verifies the HTTP server responds
+ * Starts the CLI in browser mode (`run --browser`), verifies the HTTP server responds
  * correctly, then shuts it down. Each describe block manages its own server
  * instance so tests are isolated.
  *
@@ -22,7 +22,7 @@ const skip = !CLI_AVAILABLE || !MCP_AVAILABLE || !DB_AVAILABLE;
 const skipReason = [
   !CLI_AVAILABLE && 'CLI binary missing (bun run build in apps/deck-cli)',
   !MCP_AVAILABLE && 'MCP binary missing (cargo build --release in apps/mcp-server)',
-  !DB_AVAILABLE  && 'SQLite database not found',
+  !DB_AVAILABLE  && 'DATABASE_PATH not set to a @johto-ai/tcg-data snapshot',
 ].filter(Boolean).join('; ');
 
 // ── No-deck browser mode ──────────────────────────────────────────────────────
@@ -50,26 +50,31 @@ describe.skipIf(skip)(
       expect(res.headers.get('content-type')).toContain('text/html');
     });
 
-    test('GET / HTML contains the three-panel layout root element', async () => {
+    // The deck manager dashboard is a client-rendered React app: GET / serves a
+    // shell that mounts #root, loads /app.js + /app.css, and bootstraps __JOHTO__.
+
+    test('GET / serves the app shell (#root + /app.js)', async () => {
       const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      // Root class is `jdck`; panels carry `jpanel` (three of them).
-      expect(html).toContain('class="jdck"');
-      expect((html.match(/class="jpanel"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+      expect(html).toContain('id="root"');
+      expect(html).toContain('src="/app.js"');
     });
 
-    test('GET / HTML contains card search panel', async () => {
+    test('GET / bootstraps __JOHTO__ with the decks directory', async () => {
       const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('search-input');
+      expect(html).toMatch(/__JOHTO__\s*=\s*\{[^}]*"decksDir"/);
     });
 
-    test('GET / HTML contains deck builder panel', async () => {
-      const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('export-btn');
+    test('GET /app.js serves the client bundle', async () => {
+      const res = await fetch(`http://localhost:${server.port}/app.js`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('javascript');
+      expect((await res.text()).length).toBeGreaterThan(1000);
     });
 
-    test('GET / HTML contains chat panel', async () => {
-      const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('chat-form');
+    test('GET /app.css serves the stylesheet', async () => {
+      const res = await fetch(`http://localhost:${server.port}/app.css`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/css');
     });
 
     test('GET /unknown returns 404', async () => {
@@ -77,17 +82,17 @@ describe.skipIf(skip)(
       expect(res.status).toBe(404);
     });
 
-    test('GET /api/search?q=gardevoir returns a non-empty response with card data', async () => {
-      // The browser server proxies the MCP search_cards tool verbatim.
-      // That tool returns a formatted text summary (not a JSON array), so we
-      // check for presence of the card name rather than attempting JSON.parse.
+    test('GET /api/search?query=gardevoir returns matching cards as JSON', async () => {
+      // Query params are forwarded to the MCP search_cards tool as arguments
+      // (format=json is forced). The parameter is `query`, as the app sends it;
+      // an unknown name such as `q` is ignored by the tool, not rejected.
       const res = await fetch(
-        `http://localhost:${server.port}/api/search?q=gardevoir&limit=3`
+        `http://localhost:${server.port}/api/search?query=gardevoir&limit=3`
       );
       expect(res.status).toBe(200);
-      const text = await res.text();
-      expect(text.length).toBeGreaterThan(0);
-      expect(text.toLowerCase()).toContain('gardevoir');
+      const cards = (await res.json()) as { name: string }[];
+      expect(cards.length).toBeGreaterThan(0);
+      for (const card of cards) expect(card.name.toLowerCase()).toContain('gardevoir');
     });
 
     test('GET /api/card/me1-60 returns card data for Mega Gardevoir ex', async () => {
@@ -122,26 +127,12 @@ describe.skipIf(skip)(
       server?.stop();
     });
 
-    test('GET / HTML contains the loaded deck name', async () => {
+    // The page no longer embeds the deck (the __DECK_CONTEXT__ / __STATIC_PROMPT__ /
+    // __INITIAL_CTX__ globals went with the Chrome AI provider). It bootstraps the
+    // --deck slug and the app loads the deck through /api/decks/:slug.
+    test('GET / bootstraps __JOHTO__ with the --deck slug as initialSlug', async () => {
       const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('Mega Gardevoir ex');
-    });
-
-    test('GET / HTML injects __DECK_CONTEXT__ with the deck object', async () => {
-      const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('__DECK_CONTEXT__');
-      // The deck JSON is embedded — verify the deck name appears in the injected data
-      expect(html).toContain('Mega Gardevoir ex');
-    });
-
-    test('GET / HTML injects __STATIC_PROMPT__ for Chrome AI', async () => {
-      const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('__STATIC_PROMPT__');
-    });
-
-    test('GET / HTML injects __INITIAL_CTX__ with the deck context text', async () => {
-      const html = await fetch(`http://localhost:${server.port}/`).then((r) => r.text());
-      expect(html).toContain('__INITIAL_CTX__');
+      expect(html).toMatch(/__JOHTO__\s*=\s*\{[^}]*"initialSlug":"example"/);
     });
   }
 );

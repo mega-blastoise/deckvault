@@ -127,6 +127,18 @@ export class McpClient {
     return this.call('tools/call', { name, arguments: args });
   }
 
+  /** MCP `prompts/get`; returns the prompt's text messages joined in order. */
+  async getPrompt(name: string, args: Record<string, string> = {}): Promise<string> {
+    const result = (await this.call('prompts/get', { name, arguments: args })) as {
+      messages?: { content?: { type?: string; text?: string } }[];
+    };
+    const text = (result.messages ?? [])
+      .map((m) => (m.content?.type === 'text' ? (m.content.text ?? '') : ''))
+      .join('\n');
+    if (!text.trim()) throw new Error(`MCP prompt "${name}" returned no text`);
+    return text;
+  }
+
   private call(method: string, params?: unknown): Promise<unknown> {
     if (this.dead) return Promise.reject(this.dead);
 

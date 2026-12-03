@@ -2,6 +2,30 @@ import type { McpClient } from '../mcp/client';
 import type { McpToolResult } from '../mcp/types';
 import type { AgentToolDefinition } from '../providers/types';
 
+/** Deck input accepted by the server's deck tools: exactly one of these. */
+const DECK_INPUT_PROPERTIES = {
+  path: {
+    type: 'string',
+    description: 'Absolute path to a deck TOML or JSON file'
+  },
+  deck: {
+    type: 'object',
+    description: "Inline deck {cards: [{id, quantity}]} with ids like 'me2-84'; use it to test edits",
+    properties: {
+      cards: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'quantity'],
+          properties: { id: { type: 'string' }, quantity: { type: 'integer' } }
+        }
+      }
+    },
+    required: ['cards']
+  },
+  decklist: { type: 'string', description: 'Pasted PTCGL / RK9 list text' }
+} as const;
+
 export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
   {
     name: 'search_cards',
@@ -66,12 +90,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       'per card. Use this when asked about consistency, copy counts, or singleton risk.',
     parameters: {
       type: 'object',
-      required: ['path'],
       properties: {
-        path: {
-          type: 'string',
-          description: 'Absolute or relative path to the deck TOML or JSON file'
-        },
+        ...DECK_INPUT_PROPERTIES,
         spotlight: {
           type: 'array',
           items: { type: 'string' },
@@ -82,15 +102,23 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
   },
   {
     name: 'validate_deck',
-    description: 'Validate a deck file for Standard format legality.',
+    description:
+      'Validate a deck for current Standard (H/I/J): 60 cards, 4 copies per name, ' +
+      '1+ Basic Pokémon, at most 1 ACE SPEC / Radiant, regulation marks with the reprint rule. ' +
+      'Pass an inline `deck` to check a proposed swap before recommending it.',
+    parameters: { type: 'object', properties: DECK_INPUT_PROPERTIES }
+  },
+  {
+    name: 'import_decklist',
+    description:
+      'Resolve a pasted Pokémon TCG Live / RK9 decklist to card IDs. Returns per-line ' +
+      'resolution and problems, the resolved inline deck, and a validation report.',
     parameters: {
       type: 'object',
-      required: ['path'],
+      required: ['decklist'],
       properties: {
-        path: {
-          type: 'string',
-          description: 'Absolute path to deck TOML or JSON file'
-        }
+        decklist: { type: 'string', description: 'The pasted list text' },
+        name: { type: 'string', description: 'Optional deck name' }
       }
     }
   }
