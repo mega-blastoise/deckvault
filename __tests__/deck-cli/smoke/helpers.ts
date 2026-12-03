@@ -93,6 +93,7 @@ export function runCli(
   const proc = Bun.spawnSync([CLI_BIN, ...args], {
     env: {
       ...process.env,
+      NO_COLOR: '1',
       DATABASE_PATH: DB_PATH,
       JOHTO_MCP_SERVER_PATH: MCP_BIN,
       JOHTO_DB_PATH: DB_PATH,
@@ -118,6 +119,9 @@ export function runCliFromSource(
     {
       env: {
         ...process.env,
+        // Plain output: CI sets CI=true, which turns picocolors on and splits
+        // "✓ CLI binary" with ANSI codes.
+        NO_COLOR: '1',
         DATABASE_PATH: DB_PATH,
         JOHTO_MCP_SERVER_PATH: MCP_BIN,
         JOHTO_DB_PATH: DB_PATH,
@@ -154,6 +158,9 @@ export async function startBrowserServer(
     {
       env: {
         ...process.env,
+        // Plain output: CI sets CI=true, which turns picocolors on and splits
+        // "✓ CLI binary" with ANSI codes.
+        NO_COLOR: '1',
         DATABASE_PATH: DB_PATH,
         JOHTO_MCP_SERVER_PATH: MCP_BIN,
         JOHTO_DB_PATH: DB_PATH,
