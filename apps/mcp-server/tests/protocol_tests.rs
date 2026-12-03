@@ -137,6 +137,7 @@ fn initialize_result_serializes_camel_case() {
         capabilities: ServerCapabilities {
             tools: None,
             resources: None,
+            prompts: None,
         },
         server_info: ServerInfo {
             name: "pokemon-mcp-server".to_string(),

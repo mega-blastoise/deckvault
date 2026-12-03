@@ -119,12 +119,37 @@ export async function doctorCommand(): Promise<void> {
     if (existsSync(dbPath)) {
       try {
         const db = new Database(dbPath, { readonly: true });
-        const cardCount = (db.query('SELECT COUNT(*) as c FROM pokemon_cards').get() as { c: number }).c;
-        const setCount = (db.query('SELECT COUNT(*) as c FROM pokemon_card_sets').get() as { c: number }).c;
-        db.close();
-        check(true, 'Card database', `${dbPath} (${cardCount} cards, ${setCount} sets)`, results);
+        try {
+          const identityRow = db
+            .query("SELECT value FROM snapshot_metadata WHERE key = 'identity'")
+            .get() as { value: string } | null;
+          if (!identityRow) throw new Error('missing snapshot identity');
+          const identity = JSON.parse(identityRow.value) as {
+            schemaVersion?: number;
+            dataVersion?: string;
+            source?: { commit?: string };
+          };
+          const cardCount = (db.query('SELECT COUNT(*) as c FROM cards').get() as { c: number }).c;
+          const setCount = (db.query('SELECT COUNT(*) as c FROM sets').get() as { c: number }).c;
+          const commit = identity.source?.commit?.slice(0, 7) ?? 'unknown';
+          check(
+            identity.schemaVersion === 1,
+            'Card database',
+            `${dbPath} (tcg-data v${identity.dataVersion ?? '?'} schema ${identity.schemaVersion ?? '?'}, ` +
+              `${cardCount} cards, ${setCount} sets, source ${commit})`,
+            results
+          );
+        } finally {
+          db.close();
+        }
       } catch (err) {
-        check(false, 'Card database', `${dbPath} (query error: ${err})`, results);
+        check(
+          false,
+          'Card database',
+          `${dbPath} is not a @johto-ai/tcg-data snapshot (${err}). ` +
+            'The legacy deckvault pokemon_cards database is no longer supported.',
+          results
+        );
       }
     } else {
       check(false, 'Card database', `${dbPath} (file not found)`, results);

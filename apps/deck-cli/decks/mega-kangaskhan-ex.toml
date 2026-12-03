@@ -1,0 +1,130 @@
+name = "Mega Kangaskhan ex"
+format = "standard"
+regulation_marks = ["H", "I", "J"]
+
+[meta]
+source = "RK9 list, 2026-10-10 (~/Pokemon Decks); resolved with @johto-ai/decklist against pokemon-tcg-data 39a26a1"
+notes = "Name-only Trainer/Energy lines use the first Standard-legal printing; any same-name printing is equivalent."
+
+# Pokémon — 16
+[[cards]]
+id = "sv6-95"             # Munkidori [H]
+quantity = 1
+
+[[cards]]
+id = "sv6-131"            # Tatsugiri [H]
+quantity = 1
+
+[[cards]]
+id = "me3-121"            # Meowth ex [J]
+quantity = 1
+
+[[cards]]
+id = "sv8-76"             # Latias ex [H]
+quantity = 1
+
+[[cards]]
+id = "sv6pt5-39"          # Pecharunt ex [H]
+quantity = 1
+
+[[cards]]
+id = "sv9-107"            # Magearna [I]
+quantity = 1
+
+[[cards]]
+id = "me2pt5-280"         # Lillie's Clefairy ex [I]
+quantity = 1
+
+[[cards]]
+id = "me55-152"           # Mew ex [J]
+quantity = 1
+
+[[cards]]
+id = "me2pt5-221"         # Budew [H]
+quantity = 1
+
+[[cards]]
+id = "me1-180"            # Mega Absol ex [I]
+quantity = 2
+
+[[cards]]
+id = "me1-104"            # Mega Kangaskhan ex [I]
+quantity = 4
+
+[[cards]]
+id = "sv6pt5-40"          # Genesect [H]
+quantity = 1
+
+# Trainer — 34
+[[cards]]
+id = "me55-128"           # Ultra Ball [I]
+quantity = 4
+
+[[cards]]
+id = "me2pt5-181"         # Air Balloon [I]
+quantity = 2
+
+[[cards]]
+id = "sv8pt5-104"         # Ciphermaniac's Codebreaking [H]
+quantity = 1
+
+[[cards]]
+id = "me5-107"            # Energy Switch [I]
+quantity = 3
+
+[[cards]]
+id = "me3-76"             # Judge [J]
+quantity = 2
+
+[[cards]]
+id = "me55-126"           # Poké Pad [J]
+quantity = 2
+
+[[cards]]
+id = "me2pt5-186"         # Counter Gain [H]
+quantity = 1
+
+[[cards]]
+id = "sv8-170"            # Cyrano [H]
+quantity = 3
+
+[[cards]]
+id = "sv5-152"            # Hero's Cape [H]
+quantity = 1
+
+[[cards]]
+id = "sv8pt5-105"         # Crispin [H]
+quantity = 4
+
+[[cards]]
+id = "me2pt5-192"         # Lillie's Determination [I]
+quantity = 4
+
+[[cards]]
+id = "me2pt5-196"         # Night Stretcher [H]
+quantity = 2
+
+[[cards]]
+id = "sv8-180"            # Lively Stadium [H]
+quantity = 3
+
+[[cards]]
+id = "me2pt5-183"         # Boss's Orders [I]
+quantity = 2
+
+# Energy — 10
+[[cards]]
+id = "sv5-161"            # Mist Energy [H]
+quantity = 1
+
+[[cards]]
+id = "sv3pt5-207"         # Basic Psychic Energy [-]
+quantity = 4
+
+[[cards]]
+id = "sv6pt5-98"          # Basic Darkness Energy [-]
+quantity = 4
+
+[[cards]]
+id = "me2pt5-216"         # Prism Energy [I]
+quantity = 1
