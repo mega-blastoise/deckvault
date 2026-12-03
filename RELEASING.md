@@ -25,18 +25,23 @@ file. A second source of truth would silently diverge from the tag.
 
 ---
 
-## The two release streams
-
-They are independent. Neither waits on the other.
+## The release stream
 
 | Stream | Tag | Publishes | Command |
 |---|---|---|---|
 | **johto** | `johto/vX.Y.Z` | `@johto-ai/cli`, 4 × `cli-*`, 4 × `mcp-server-*`, GHCR image, GH Release | `bun run release` |
-| **card-data** | `johto/card-data-vX.Y.Z` | `@johto-ai/card-data` | `bun run release:card-data` |
 
-A bare `vX.Y.Z` tag triggers **nothing**. The workflows match `johto/v*.*.*` and
-`johto/card-data-v*.*.*` only. There are some stale `v0.1.0`-style tags in this
-repo from older instructions; ignore them.
+A bare `vX.Y.Z` tag triggers **nothing**. The workflow matches `johto/v*.*.*`
+only. There are some stale `v0.1.0`-style tags in this repo from older
+instructions; ignore them.
+
+Card data is not released from this repo. It is the `@johto-ai/tcg-data`
+snapshot that pokemon-tcg-client publishes; `@johto-ai/cli` depends on it, and
+`Dockerfile.johto` and `scripts/install.sh` fetch it from npm. The old
+`@johto-ai/card-data` package and its `johto/card-data-v*` stream are retired.
+To move johto to newer card data, change the `@johto-ai/tcg-data` range in
+`dist-packages/cli/package.json` (a compatible newer snapshot needs no change:
+`npm update -g @johto-ai/cli` picks it up).
 
 ---
 
@@ -57,7 +62,6 @@ Pick the cohort by what actually ships:
 |---|---|---|
 | `cli` | the CLI and its four platform binaries | drives the `johto` version |
 | `mcpServer` | the four MCP server platform packages | drives the `johto` version |
-| `cardData` | `@johto-ai/card-data` | drives the `card-data` version |
 | `internal` | build scripts, turbo/CI config, docs, tooling | changelog only — publishes and bumps nothing |
 
 Use `internal` for anything that ships in no package. Filing repo-only work under
@@ -146,8 +150,7 @@ docker manifest inspect ghcr.io/mega-blastoise/johto:X.Y.Z
 gh release view johto/vX.Y.Z --repo mega-blastoise/deckvault
 ```
 
-All nine npm packages carry the same version except `@johto-ai/card-data`, which
-has its own stream. A quick end-to-end check:
+All nine npm packages carry the same version. A quick end-to-end check:
 
 ```bash
 npm i -g @johto-ai/cli@X.Y.Z && johto doctor
@@ -171,7 +174,7 @@ release at some point.
 | `tag does not exist locally` | The tag is already cut | `git tag -d` it if it was a mistake |
 | `source versions pinned to 0.0.0` | Something wrote a real version into source | Reset those files to `0.0.0` — see "The one rule" |
 | `repository fields match publish remote` | npm `--provenance` requires an exact repo match, or the publish fails *after* the tag is pushed | Fix `repository` in the offending `package.json` / `.tmpl` |
-| `workflows use safe npm publish` | Regression guard: `npm publish dist-packages/card-data` is parsed by npm as a GitHub shortcut, not a folder | Publish from inside the directory (`working-directory:` or `cd … && npm publish`) |
+| `workflows use safe npm publish` | Regression guard: `npm publish dist-packages/cli` is parsed by npm as a GitHub shortcut, not a folder | Publish from inside the directory (`working-directory:` or `cd … && npm publish`) |
 | `tag absent on remote` | The tag already exists upstream | Choose a new version, or delete the remote tag deliberately |
 
 `--offline` skips the remote check. `--branch` and `--remote` override the
@@ -242,9 +245,6 @@ commit.
    builds and pushes the multi-arch image, and creates the GitHub Release with
    four per-platform tarballs.
 
-`.github/workflows/release-card-data.yml`, on `johto/card-data-v*.*.*`, publishes
-the single data package.
-
 Note the asymmetry: `johto/vX.Y.Z` is what CI keys on, and the version it stamps
 is that tag minus the prefix. Nothing reads a version from source.
 
@@ -257,7 +257,6 @@ bun run changes:add                       # record a change
 bun run changes:list                      # what is pending
 bun run release                           # dry run (johto stream)
 bun scripts/release.ts --execute          # commit + tag, no push
-bun run release:card-data                 # dry run (card-data stream)
 
 git push mega-blastoise main
 git push mega-blastoise johto/vX.Y.Z      # starts the publish
@@ -265,5 +264,5 @@ git push mega-blastoise johto/vX.Y.Z      # starts the publish
 git tag -d johto/vX.Y.Z && git reset --hard HEAD~1   # undo, pre-push
 ```
 
-Flags: `--execute`, `--version X.Y.Z`, `--stream card-data`, `--branch <name>`,
+Flags: `--execute`, `--version X.Y.Z`, `--branch <name>`,
 `--remote <name>`, `--offline`.

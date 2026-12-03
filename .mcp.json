@@ -4,14 +4,16 @@
       "command": "cargo",
       "args": [
         "run",
+        "--quiet",
+        "--release",
         "--manifest-path",
-        "/home/nicks-dgx/dev/deckvault/apps/mcp-server/Cargo.toml",
+        "apps/mcp-server/Cargo.toml",
         "--",
         "--transport",
         "stdio"
       ],
       "env": {
-        "DATABASE_PATH": "/home/nicks-dgx/dev/deckvault/apps/mcp-server/database/pokemon-data.sqlite3.db"
+        "DATABASE_PATH": "${JOHTO_DB_PATH:-dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db}"
       }
     }
   }

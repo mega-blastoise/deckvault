@@ -103,19 +103,13 @@ johto auth show
 
 ### `johto sync-data`
 
-Refresh the card database.
+Show the card data snapshot in use and how to update it.
 
 ```bash
-# Show current DB path (no-op for npm installs)
 johto sync-data
-
-# Rebuild from JSON sources (requires Bun on PATH)
-johto sync-data --rebuild --source ~/src/pokemon-tcg-data
 ```
 
-The default path is a no-op for npm installs — the prebuilt database ships with `@johto-ai/card-data`.
-
-`--rebuild` execs `johto-card-data-rebuild` from the `@johto-ai/card-data` package using Bun. Only needed when you want to refresh the database from raw JSON (advanced workflow).
+Card data is the [`@johto-ai/tcg-data`](https://www.npmjs.com/package/@johto-ai/tcg-data) snapshot published by pokemon-tcg-client. It installs as a dependency of `@johto-ai/cli`, so `npm update -g @johto-ai/cli` updates it; curl installs re-run the installer, and Docker users pull a newer image. `johto` never builds or downloads card data itself. The old `--rebuild`/`--source` flags are still accepted but only explain this.
 
 ---
 
@@ -160,7 +154,7 @@ model   = "claude-sonnet-4-6"
 
 [paths]
 decks_dir = "~/johto/decks"
-card_data = ""              # empty = use bundled @johto-ai/card-data
+card_data = ""              # empty = use the bundled @johto-ai/tcg-data snapshot
 
 [defaults]
 provider = "anthropic"      # "anthropic" or "chrome"

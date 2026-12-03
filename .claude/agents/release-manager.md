@@ -231,19 +231,19 @@ Authoritative spec: `.claude/specs/deck-cli/SPEC_09_PACKAGING_AND_DISTRIBUTION.m
 
 ## Package topology
 
-Three cohorts of npm packages under the `@johto-ai/*` scope. The `cli` and `mcpServer`
-cohorts ship a meta package plus four per-platform binary packages each; `cardData` is
-a single package versioned independently.
+Two cohorts of npm packages under the `@johto-ai/*` scope. The `cli` and `mcpServer`
+cohorts ship a meta package plus four per-platform binary packages each. Card data is
+not released from this repo: `@johto-ai/cli` depends on `@johto-ai/tcg-data`, the
+snapshot pokemon-tcg-client publishes. The old `@johto-ai/card-data` package is retired.
 
 | Cohort | Packages | Versioning | Source |
 |---|---|---|---|
 | `cli` | `@johto-ai/cli` (meta + JS shim) + `@johto-ai/cli-{linux,darwin}-{x64,arm64}` | lockstep | `dist-packages/cli/`, `dist-packages/cli-platforms/<suffix>/` (built from `apps/deck-cli` via `bun build --compile`) |
 | `mcpServer` | `@johto-ai/mcp-server-{linux,darwin}-{x64,arm64}` | lockstep | `dist-packages/mcp-server-platforms/<suffix>/` (built from `apps/mcp-server` via `cargo build --release` / `cross`) |
-| `cardData` | `@johto-ai/card-data` | independent | `dist-packages/card-data/` (SQLite DB built by `scripts/rebuild.ts`) |
 
 The meta `@johto-ai/cli` declares all platform binaries as `optionalDependencies`. npm
 installs only the one whose `os` + `cpu` match the host. The JS shim at
-`dist-packages/cli/bin/johto.js` resolves the platform package and the card-data package
+`dist-packages/cli/bin/johto.js` resolves the platform package and `@johto-ai/tcg-data`
 via `require.resolve`, then execs into the Bun-compiled `johto` binary with
 `JOHTO_MCP_SERVER_PATH` and `JOHTO_DB_PATH` set in the env.
 
@@ -255,7 +255,6 @@ also updating the workflows and the resolver.
 | Tag pattern | Triggers | Publishes |
 |---|---|---|
 | `vX.Y.Z` | `.github/workflows/release.yml` | `@johto-ai/cli`, all four `cli-*` and all four `mcp-server-*` platform packages; multi-arch Docker image `ghcr.io/mega-blastoise/johto:vX.Y.Z` + `:latest`; GH Release with four per-platform tarballs |
-| `card-data-vX.Y.Z` | `.github/workflows/release-card-data.yml` | `@johto-ai/card-data` only |
 | `vX.Y.Z` (deckvault platform — Part I above) | manual `docker build` | `ghcr.io/mega-blastoise/deckvault-*` |
 
 The `vX.Y.Z` tag is overloaded across the two stacks. In practice, the deckvault platform
@@ -270,7 +269,7 @@ introduce `@changesets/cli` — the spec explicitly rejects it.
 ```bash
 # 1. While developing on a feature branch, capture a change entry.
 bun run changes:add
-#   → interactive: select cohort (cli | mcpServer | cardData), bump (patch | minor | major),
+#   → interactive: select cohort (cli | mcpServer | internal), bump (patch | minor | major),
 #     describe the change. Writes .changes/<timestamp>-<slug>.md with frontmatter.
 
 # 2. On a release branch, consume all pending changes.
@@ -299,10 +298,10 @@ The push of `vX.Y.Z` triggers `release.yml`, which:
    - Runs `bun scripts/stamp-release-versions.ts <tag>`, which:
      - Sets `version` on every `dist-packages/*/package.json` to the stripped tag.
      - Rewrites `workspace:*` refs that start with `@johto-ai/` to the concrete version.
-     - Rewrites `peerDependencies['@johto-ai/card-data']` to `>=0.1.0` (card-data is
-       versioned independently — do NOT lockstep-pin it to the cli version).
+     - Leaves the `@johto-ai/tcg-data` range alone: it is an external package with its
+       own versions, set by hand in `dist-packages/cli/package.json`.
    - Runs a smoke test: assembles a fake `node_modules/@johto-ai/{cli,cli-linux-x64,mcp-server-linux-x64}`
-     tree, `npm install`s `@johto-ai/card-data@latest`, then runs
+     tree, `npm install`s `@johto-ai/tcg-data`, then runs
      `node $SMOKE/cli/bin/johto.js --deck apps/deck-cli/decks/example.toml --dry-run`
      and greps for `SYSTEM PROMPT`. **A non-zero exit here fails the entire publish.**
    - `npm publish --access public --provenance` for all four `cli-<suffix>`, all four
@@ -313,40 +312,20 @@ The push of `vX.Y.Z` triggers `release.yml`, which:
      pushed to `ghcr.io/${github.repository_owner}/johto:<tag>` + `:latest`.
    - `gh release create` with four per-platform `johto-<tag>-<suffix>.tar.gz` tarballs.
 
-The smoke test depends on `@johto-ai/card-data@latest` being on npm. Cut a
-`card-data-vX.Y.Z` release **before** the first `vX.Y.Z` cli release in any new
-environment.
+## Card data
 
-## Release flow — `cardData` cohort
-
-Card-data versions independently because it changes on a different cadence (rotation
-updates, JSON-source fixes) than the CLI code.
-
-```bash
-# 1. Capture a card-data change.
-bun run changes:add        # select cohort: cardData
-
-# 2. Consume changes and bump only the card-data version.
-bun run changes:release cardData
-
-# 3. Commit, merge, tag.
-git tag card-data-vX.Y.Z && git push origin card-data-vX.Y.Z
-```
-
-`release-card-data.yml` builds `dist-packages/card-data/data/pokemon-data.sqlite3.db`
-from `packages/@pokemon-data/data` JSON via `bun dist-packages/card-data/scripts/rebuild.ts`,
-strips the `card-data-v` prefix off the tag, stamps it onto `dist-packages/card-data/package.json`,
-and `npm publish --access public --provenance`.
-
-The rebuild pipeline is deterministic — given the same source JSON, it must produce a
-byte-identical SQLite file. If the diff against the previous release shows changes you
-did not expect, do not publish — investigate the JSON source first.
+Card data comes from `@johto-ai/tcg-data`, built and published by pokemon-tcg-client.
+To move johto onto newer data, change the `@johto-ai/tcg-data` range in
+`dist-packages/cli/package.json` and release the `cli` cohort. A compatible newer
+snapshot needs no johto release: `npm update -g @johto-ai/cli` picks it up.
+`docker/Dockerfile.johto` reads the same range; `scripts/install.sh` fetches by
+dist-tag (`JOHTO_DATA_TAG`, default `preview` until tcg-data 1.0).
 
 ## Required secrets
 
 | Secret | Scope | Used by |
 |---|---|---|
-| `NPM_TOKEN` | repo | `release.yml`, `release-card-data.yml` for `npm publish --provenance` |
+| `NPM_TOKEN` | repo | `release.yml` for `npm publish --provenance` |
 | `GITHUB_TOKEN` | auto | GHCR auth + `gh release create`; `id-token: write` permission required for npm provenance attestation |
 
 The workflows declare `permissions: { contents: write, packages: write, id-token: write }`.
@@ -372,7 +351,7 @@ docker run --rm -it \
   ghcr.io/mega-blastoise/johto:latest \
   run --deck /decks/my-deck.toml
 
-# curl installer — tertiary, fetches GH Release tarball + @johto-ai/card-data from npm
+# curl installer — tertiary, fetches GH Release tarball + @johto-ai/tcg-data from npm
 curl -fsSL https://johto.deckvault.gg/install.sh | sh
 ```
 
@@ -391,10 +370,7 @@ bun apps/deck-cli/build/compile.ts
 # Build the host-platform MCP server (cross-compiling all four requires cross + macOS)
 bash apps/mcp-server/build/pack-platform.sh x86_64-unknown-linux-gnu linux-x64
 
-# Rebuild card-data
-bun dist-packages/card-data/scripts/rebuild.ts \
-  --source packages/@pokemon-data/data \
-  --out dist-packages/card-data/data/pokemon-data.sqlite3.db
+# Card data: `bun install` already fetched @johto-ai/tcg-data for dist-packages/cli
 
 # Dry-stamp to a throwaway version (do NOT commit this)
 bun scripts/stamp-release-versions.ts v0.0.0-local
@@ -413,8 +389,8 @@ git restore dist-packages/
   registry — `optionalDependencies` resolution fails for early installers.
 - Never re-publish an existing `@johto-ai/*` exact version — npm rejects it, and even if
   it didn't, downstream caches would diverge. Cut a new patch.
-- Never lockstep-bump `@johto-ai/card-data` with the cli cohort — card-data has its own
-  tag pattern (`card-data-vX.Y.Z`) and its own workflow for a reason.
+- Never build or publish card data from this repo — it is `@johto-ai/tcg-data`, owned
+  and published by pokemon-tcg-client.
 - Never hand-edit `dist-packages/*/package.json` version fields — `scripts/changes.ts release`
   and `scripts/stamp-release-versions.ts` own them.
 - Never replace the homegrown change script with `@changesets/cli` — SPEC_09 documents
