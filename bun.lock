@@ -239,18 +239,14 @@
         "webpack-cli": "^5.1.4",
       },
     },
-    "dist-packages/card-data": {
-      "name": "@johto-ai/card-data",
-      "version": "0.0.0",
-      "bin": {
-        "johto-card-data-rebuild": "./scripts/rebuild.ts",
-      },
-    },
     "dist-packages/cli": {
       "name": "@johto-ai/cli",
       "version": "0.0.0",
       "bin": {
         "johto": "./bin/johto.js",
+      },
+      "dependencies": {
+        "@johto-ai/tcg-data": "^0.1.0-preview.1",
       },
       "optionalDependencies": {
         "@johto-ai/cli-darwin-arm64": "workspace:*",
@@ -261,9 +257,6 @@
         "@johto-ai/mcp-server-darwin-x64": "workspace:*",
         "@johto-ai/mcp-server-linux-arm64": "workspace:*",
         "@johto-ai/mcp-server-linux-x64": "workspace:*",
-      },
-      "peerDependencies": {
-        "@johto-ai/card-data": "workspace:*",
       },
     },
     "docsites/api": {
@@ -852,9 +845,9 @@
 
     "@inquirer/type": ["@inquirer/type@4.0.4", "", { "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-PamArxO3cFJZoOzspzo6cxVlLeIftyBsZw/S9bKY5DzxqJVZgjoj1oP8d0rskKtp7sZxBycsoer1g6UeJV1BBA=="],
 
-    "@johto-ai/card-data": ["@johto-ai/card-data@workspace:dist-packages/card-data"],
-
     "@johto-ai/cli": ["@johto-ai/cli@workspace:dist-packages/cli"],
+
+    "@johto-ai/tcg-data": ["@johto-ai/tcg-data@0.1.0-preview.1", "", { "peerDependencies": { "@johto-ai/tcg-client": "^0.1.0-preview.1" }, "optionalPeers": ["@johto-ai/tcg-client"] }, "sha512-PuBHTTvwB1JPCmqoe1W4axrmIJCbvEJS0dGlI5RhmsSlrwfx8QzBF45ktI7Nf+2vJv4yT1Uhof2XsKw57dt6rQ=="],
 
     "@josephg/resolvable": ["@josephg/resolvable@1.0.1", "", {}, "sha512-CtzORUwWTTOTqfVtHaKRJ0I1kNQd1bpn3sUh8I3nJDVY+5/M/Oe1DnEWzPQvqq/xPIIkzzzIP7mfCoAjFRvDhg=="],
 

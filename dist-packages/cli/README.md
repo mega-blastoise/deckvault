@@ -2,7 +2,7 @@
 
 > Competitive Pokémon TCG deck refinement at your terminal.
 
-`johto` loads your 60-card deck as a TOML file, opens an AI agent session pre-populated with every card's stats, attacks, and regulation mark, and connects it to a local 19,818-card SQLite database via MCP. The agent reviews legality, flags consistency issues, and suggests specific swaps — informed by current Standard format rules baked into its system prompt.
+`johto` loads your 60-card deck as a TOML file, opens an AI agent session pre-populated with every card's stats, attacks, and regulation mark, and connects it to a local 20,635-card SQLite database via MCP. The agent reviews legality, flags consistency issues, and suggests specific swaps — informed by current Standard format rules baked into its system prompt.
 
 No PostgreSQL. No Docker. No network calls for card data. Just a deck file and an API key.
 
@@ -11,11 +11,11 @@ No PostgreSQL. No Docker. No network calls for card data. Just a deck file and a
 ## Install
 
 ```bash
-npm install -g @johto-ai/cli @johto-ai/card-data@latest
+npm install -g @johto-ai/cli
 johto init
 ```
 
-`@johto-ai/card-data` is a [peer dependency](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#peerdependencies) and is released on its own cadence — install it explicitly so you can pull data refreshes (`@latest`) without bumping the CLI itself.
+Card data comes from [`@johto-ai/tcg-data`](https://www.npmjs.com/package/@johto-ai/tcg-data), the snapshot published by pokemon-tcg-client, and installs as a dependency of the CLI. `npm update -g @johto-ai/cli` picks up newer compatible snapshots. Until tcg-data reaches 1.0 its snapshots are previews; `johto doctor` shows which one is in use.
 
 `johto init` runs an interactive wizard: writes `~/.config/johto/config.toml`, prompts for your Anthropic API key, and verifies the bundled binaries.
 

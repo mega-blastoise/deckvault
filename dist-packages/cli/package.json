@@ -14,8 +14,8 @@
   "engines": {
     "node": ">=20"
   },
-  "peerDependencies": {
-    "@johto-ai/card-data": "workspace:*"
+  "dependencies": {
+    "@johto-ai/tcg-data": "^0.1.0-preview.1"
   },
   "optionalDependencies": {
     "@johto-ai/cli-linux-x64": "workspace:*",

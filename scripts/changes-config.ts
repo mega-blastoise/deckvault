@@ -18,10 +18,6 @@ export const COHORTS = {
     ],
     versioning: 'lockstep',
   },
-  cardData: {
-    packages: ['@johto-ai/card-data'],
-    versioning: 'independent',
-  },
   /**
    * Repo-only work that ships in no package: build scripts, turbo config, CI,
    * docs, developer tooling. Filing these under `cli` was the only option and

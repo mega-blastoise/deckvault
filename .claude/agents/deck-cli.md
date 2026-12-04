@@ -59,7 +59,7 @@ johto binary  (Bun-compiled from apps/deck-cli/src/index.ts)
 pokemon-mcp-server  (Rust, JSON-RPC over stdio)
     │  reads SQLite
     ▼
-pokemon-data.sqlite3.db  (from @johto-ai/card-data or repo)
+pokemon-data.sqlite3.db  (@johto-ai/tcg-data snapshot, published by pokemon-tcg-client)
 ```
 
 The CLI also opens an HTTPS connection to api.anthropic.com (REPL mode) or starts a
@@ -74,7 +74,7 @@ imports per command). Subcommand handlers live in `src/commands/`.
 |---|---|---|
 | `johto run` (default) | `commands/run.ts` | REPL agent session or browser server. Repeatable `--deck`, `--provider`, `--dry-run`, `--stats`, `--spotlight`, `--mcp-server`, `--browser-port` |
 | `johto init` | `commands/init.ts` | Interactive XDG config wizard at `$XDG_CONFIG_HOME/johto/config.toml` |
-| `johto sync-data` | `commands/sync-data.ts` | No-op for npm installs; `--rebuild` execs `bun x johto-card-data-rebuild` |
+| `johto sync-data` | `commands/sync-data.ts` | Reports the tcg-data snapshot in use and how to update it (`npm update -g @johto-ai/cli`); never builds data |
 | `johto doctor` | `commands/doctor.ts` | Diagnoses CLI bin, MCP bin, DB, config, API key, anthropic network |
 | `johto auth set <provider> <key>` / `auth show` | `commands/auth.ts` | Persists / inspects API key in `~/.config/johto/config.toml` |
 
@@ -93,7 +93,7 @@ The triple-chain precedence is load-bearing — do not break it without a spec u
 | Resource | Resolution order |
 |---|---|
 | Anthropic API key | `ANTHROPIC_API_KEY` env → `config.anthropic.api_key` → fail with setup pointer |
-| Card database path | `JOHTO_DB_PATH` env → `config.paths.card_data` → MCP server's own default (`database/pokemon-data.sqlite3.db` relative to CWD) |
+| Card database path | `JOHTO_DB_PATH` env → `config.paths.card_data` → from source only, the installed snapshot at `dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db` (guarded by `import.meta.url.startsWith('file://')`) |
 | MCP server binary | `JOHTO_MCP_SERVER_PATH` env → `config.paths.mcp_server` → monorepo-relative fallback at `apps/mcp-server/target/release/pokemon-mcp-server` (dev only — guarded by `import.meta.url.startsWith('file://')`) |
 
 Resolvers live in `src/config/loader.ts` (`resolveApiKey`, `resolveDbPath`,
@@ -213,7 +213,7 @@ Detailed in `release-manager` agent. From this agent's perspective:
   rewrites these via `scripts/stamp-release-versions.ts` before publish — never commit
   a stamped version.
 - `scripts/changes.ts` (`add` / `list` / `release`) coordinates version bumps across
-  the three cohorts (`cli`, `mcpServer`, `cardData`). Do NOT introduce
+  the cohorts (`cli`, `mcpServer`, `internal`). Do NOT introduce
   `@changesets/cli`.
 
 ## Dev Workflow
@@ -266,8 +266,8 @@ list H, I, J only. If you see G referenced as legal, that is a bug.
 |---|---|---|
 | `Fatal error: ANTHROPIC_API_KEY ... is required` | No env var, no config key | `johto auth set anthropic <key>` or `johto init` |
 | `MCP server` row red in `johto doctor` | `JOHTO_MCP_SERVER_PATH` unset and no monorepo fallback (packaged binary, missing platform package) | `npm install -g @johto-ai/cli --force` |
-| `Card database` row red, dev workflow | `apps/mcp-server` not built, or you're running from a directory where `database/pokemon-data.sqlite3.db` doesn't resolve | `cargo build --release` + run from monorepo root |
-| `Cards not found in database (verify IDs)` in deck render | Card IDs in the deck file are not present in the bundled SQLite | Check set IDs against `packages/@pokemon-data/data/`; may need a card-data republish |
+| `Card database` row red, dev workflow | `bun install` hasn't fetched `@johto-ai/tcg-data`, or `JOHTO_DB_PATH` points at the legacy `database/pokemon-data.sqlite3.db` (not a tcg-data snapshot) | `bun install`; unset `JOHTO_DB_PATH` or point it at a snapshot |
+| `Cards not found in database (verify IDs)` in deck render | Card IDs in the deck file are not present in the bundled SQLite | Check the IDs with the MCP `get_card_by_id` tool; newer cards need a newer `@johto-ai/tcg-data` snapshot |
 | Browser mode shows blank page | `window.ai` unavailable in browser — must render setup guide instead | `src/browser/template.ts` — confirm fallback rendering still emits |
 | `bun pack` / smoke test fails on `workspace:*` | You hand-edited a `dist-packages/*/package.json` to a concrete version, or `stamp-release-versions.ts` did not run | Restore `workspace:*` from git, let CI stamp it |
 

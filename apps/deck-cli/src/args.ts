@@ -69,9 +69,9 @@ export function cli() {
       }
     });
 
-  cli.command('sync-data', 'Refresh the card database')
-    .option('--rebuild', 'Rebuild from JSON sources (requires Bun on PATH)')
-    .option('--source <dir>', 'Path to tcg-data JSON tree (with --rebuild)')
+  cli.command('sync-data', 'Show the card data snapshot and how to update it')
+    .option('--rebuild', 'Retired: card data is published as @johto-ai/tcg-data')
+    .option('--source <dir>', 'Retired: card data is published as @johto-ai/tcg-data')
     .action(async (options) => {
       try {
         const { syncDataCommand } = await import('./commands/sync-data');

@@ -49,18 +49,11 @@ and `johto` picks it up immediately — no reinstall.
 Add `--force` to overwrite an existing `config.toml` (required when switching between the two
 modes, since their paths differ), or `--skip-e2e` to skip the live agent turn.
 
-The bootstrap **never rebuilds the card database** — it only verifies that
-`database/pokemon-data.sqlite3.db` exists and is populated. To rebuild it:
-
-```bash
-bun dist-packages/card-data/scripts/rebuild.ts \
-  --source packages/@pokemon-data/data \
-  --out database/pokemon-data.sqlite3.db
-```
-
-Note that `rebuild.ts` reads `packages/@pokemon-data/data`, which stores one `<set>.d/` directory
-per set plus a `sets.json`. The `forks/pokemon-tcg-data` submodule is raw upstream data in a
-different shape (`cards/en/*.json`, `sets/en.json`) and is **not** a valid `--source`.
+The bootstrap **never builds card data**. It verifies the `@johto-ai/tcg-data` snapshot
+that `bun install` fetches as a dependency of `@johto-ai/cli`, at
+`dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db`. Snapshots are
+built and published by pokemon-tcg-client; the legacy root `database/pokemon-data.sqlite3.db`
+is not a tcg-data snapshot and the MCP server rejects it.
 
 ## In-monorepo development (recommended for contributors)
 
@@ -90,14 +83,14 @@ you debug a "database not found" error:
   `apps/mcp-server/target/release/pokemon-mcp-server`. That fallback only exists when running
   from source (it is gated on `import.meta.url` starting with `file://`, which is false inside a
   `bun build --compile` binary).
-- **Card database** — `resolveDbPath()` checks `JOHTO_DB_PATH`, then `config.toml`, and then
-  gives up. **There is no monorepo fallback.** When neither is set, the CLI passes no
-  `DATABASE_PATH` to the child process and the Rust server applies *its own* default of
-  `database/pokemon-data.sqlite3.db`, resolved relative to the server's working directory.
+- **Card database** — `resolveDbPath()` checks `JOHTO_DB_PATH`, then `config.toml`. Running
+  from source, it then falls back to the installed `@johto-ai/tcg-data` snapshot at
+  `dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db` (gated on a
+  `file://` module URL, like the MCP fallback). A compiled binary has no fallback; the npm shim
+  and the installer set the path explicitly.
 
-So `bun run dev` with no config and no env vars happens to work only when launched from the
-repository root, via the Rust server's default rather than any CLI-side resolution. Running
-`bun run local:setup` writes explicit paths into `config.toml` and removes the ambiguity.
+So `bun run dev` works with no config after `bun install`. `bun run local:setup` writes
+explicit paths into `config.toml`.
 
 ## Testing the compiled binary locally
 
@@ -112,7 +105,7 @@ dist-packages/cli-platforms/linux-x64/bin/johto
 
 # Run with env-injected paths (what the JS shim does)
 JOHTO_MCP_SERVER_PATH="$(pwd)/dist-packages/mcp-server-platforms/linux-x64/bin/pokemon-mcp-server" \
-JOHTO_DB_PATH="$(pwd)/dist-packages/card-data/data/pokemon-data.sqlite3.db" \
+JOHTO_DB_PATH="$(pwd)/dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db" \
 dist-packages/cli-platforms/linux-x64/bin/johto \
   --deck apps/deck-cli/decks/example.toml --dry-run
 ```
@@ -133,7 +126,6 @@ Pick the cohort by what actually ships:
 |---|---|---|
 | `cli` | the CLI and its four platform binaries | bumps all five in lockstep |
 | `mcpServer` | the four MCP server platform packages | bumps all four in lockstep |
-| `cardData` | `@johto-ai/card-data` | versions independently |
 | `internal` | build scripts, turbo/CI config, docs, tooling | changelog only — bumps and publishes nothing |
 
 Use `internal` for anything that ships in no package. Filing repo-only work under
@@ -155,8 +147,8 @@ git push mega-blastoise johto/v0.2.0
 ```
 
 Push the tag to the **publish remote**, which is `mega-blastoise`, not `origin`
-— check with `git remote -v` before tagging. `@johto-ai/card-data` versions
-independently on its own `johto/card-data-v*` tags.
+— check with `git remote -v` before tagging. Card data is not released from this repo:
+`@johto-ai/cli` depends on `@johto-ai/tcg-data`, published by pokemon-tcg-client.
 
 ## Adding a new subcommand
 

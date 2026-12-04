@@ -17,7 +17,18 @@ const CONFIG_FILE = join(CONFIG_DIR, 'config.toml');
 const BIN_DIR = join(homedir(), '.local', 'bin');
 const SYMLINK = join(BIN_DIR, 'johto');
 const STANDALONE_DIR = join(homedir(), '.local', 'share', 'johto');
-const DB_SOURCE = join(ROOT, 'database', 'pokemon-data.sqlite3.db');
+// The @johto-ai/tcg-data snapshot, installed by `bun install` as a dependency of
+// the @johto-ai/cli workspace. The legacy root database/ is not a tcg-data snapshot.
+const DB_SOURCE = join(
+  ROOT,
+  'dist-packages',
+  'cli',
+  'node_modules',
+  '@johto-ai',
+  'tcg-data',
+  'data',
+  'pokemon-data.sqlite3.db'
+);
 const EXAMPLE_DECK = join(ROOT, 'apps', 'deck-cli', 'decks', 'example.toml');
 
 const args = Bun.argv.slice(2);
@@ -162,7 +173,7 @@ const packedMcp = join(ROOT, 'dist-packages', 'mcp-server-platforms', suffix, 'b
 
 const installedBin = standalone ? join(STANDALONE_DIR, 'bin', 'johto') : compiledBin;
 const mcpPath = standalone ? join(STANDALONE_DIR, 'bin', 'pokemon-mcp-server') : cargoBin;
-const dbPath = standalone ? join(STANDALONE_DIR, 'card-data', 'pokemon-data.sqlite3.db') : DB_SOURCE;
+const dbPath = standalone ? join(STANDALONE_DIR, 'tcg-data', 'pokemon-data.sqlite3.db') : DB_SOURCE;
 const decksDir = standalone ? join(homedir(), 'johto', 'decks') : join(ROOT, 'apps', 'deck-cli', 'decks');
 const configBody = renderConfig(mcpPath, dbPath, decksDir);
 
@@ -197,20 +208,25 @@ if (standalone) {
 }
 
 // -------------------------------------------------------------- card database
-step('Verify card database (read-only — bootstrap never rebuilds)');
+step('Verify card database (@johto-ai/tcg-data snapshot, read-only)');
 if (!existsSync(DB_SOURCE)) {
-  fail(
-    `card database missing: ${DB_SOURCE}`,
-    'bun dist-packages/card-data/scripts/rebuild.ts --source packages/@pokemon-data/data --out database/pokemon-data.sqlite3.db'
-  );
+  fail(`card database missing: ${DB_SOURCE}`, 'run `bun install` to fetch @johto-ai/tcg-data');
 }
 {
   const db = new Database(DB_SOURCE, { readonly: true });
-  const cards = (db.query('SELECT COUNT(*) AS c FROM pokemon_cards').get() as { c: number }).c;
-  const sets = (db.query('SELECT COUNT(*) AS c FROM pokemon_card_sets').get() as { c: number }).c;
+  const row = db.query("SELECT value FROM snapshot_metadata WHERE key = 'identity'").get() as {
+    value: string;
+  } | null;
+  const cards = (db.query('SELECT COUNT(*) AS c FROM cards').get() as { c: number }).c;
+  const sets = (db.query('SELECT COUNT(*) AS c FROM sets').get() as { c: number }).c;
   db.close();
-  if (cards < 1000) fail(`card database looks empty (${cards} cards)`, 'rebuild it with rebuild.ts');
-  ok(`${cards} cards, ${sets} sets`);
+  if (!row) fail('card database has no snapshot identity; it is not a @johto-ai/tcg-data snapshot');
+  const identity = JSON.parse(row.value) as { dataVersion?: string; source?: { commit?: string } };
+  if (cards < 1000) fail(`card database looks empty (${cards} cards)`, 'reinstall @johto-ai/tcg-data');
+  ok(
+    `tcg-data ${identity.dataVersion ?? '?'} @ ${identity.source?.commit?.slice(0, 7) ?? '?'}: ` +
+      `${cards} cards, ${sets} sets`
+  );
 }
 
 // ----------------------------------------------------------------- compile cli
@@ -229,12 +245,8 @@ if (standalone) {
   copyFileSync(compiledBin, installedBin);
   copyFileSync(packedMcp, mcpPath);
 
-  // The repo DB runs in WAL mode and may carry uncheckpointed sidecars, so copy
-  // all three files rather than risk dropping pages that live only in the WAL.
+  // tcg-data snapshots use a rollback journal, so the database is one file.
   copyFileSync(DB_SOURCE, dbPath);
-  for (const ext of ['-wal', '-shm']) {
-    if (existsSync(DB_SOURCE + ext)) copyFileSync(DB_SOURCE + ext, dbPath + ext);
-  }
   ok(`installed → ${STANDALONE_DIR}`);
 } else {
   step('Install');
