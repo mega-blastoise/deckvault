@@ -1,6 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
+import { VERSION } from '../version';
+
 interface JsonRpcRequest {
   readonly jsonrpc: '2.0';
   readonly method: string;
@@ -117,7 +119,7 @@ export class McpClient {
     await this.call('initialize', {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'johto-deck-cli', version: '0.1.0' },
+      clientInfo: { name: 'johto-deck-cli', version: VERSION },
     });
     this.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
     this.initialized = true;
