@@ -20,16 +20,20 @@ RUN case "$TARGETARCH" in \
     esac && \
     bun build src/index.ts --compile --target=$BUN_TARGET --outfile=/build/johto
 
-# -- Stage 3: Build card-data --
-FROM oven/bun:1.3-debian AS data-builder
+# -- Stage 3: Fetch card data --
+# The @johto-ai/tcg-data snapshot published by pokemon-tcg-client, at the version
+# range @johto-ai/cli depends on, so the image and the npm install agree.
+FROM node:24-bookworm-slim AS data-builder
 WORKDIR /build
-COPY dist-packages/card-data ./card-data
-COPY packages/@pokemon-data/data ./tcg-data
-RUN bun card-data/scripts/rebuild.ts --source ./tcg-data --out /build/pokemon-data.sqlite3.db
+COPY dist-packages/cli/package.json ./cli-package.json
+RUN RANGE="$(node -p "require('./cli-package.json').dependencies['@johto-ai/tcg-data']")" \
+ && TARBALL="$(npm pack "@johto-ai/tcg-data@${RANGE}" --silent)" \
+ && tar -xzf "$TARBALL" package/data/pokemon-data.sqlite3.db \
+ && mv package/data/pokemon-data.sqlite3.db /build/pokemon-data.sqlite3.db
 
 # -- Stage 4: Runtime --
 FROM debian:bookworm-slim
-LABEL org.opencontainers.image.source="https://github.com/nicholasgalante1997/deckvault"
+LABEL org.opencontainers.image.source="https://github.com/mega-blastoise/deckvault"
 LABEL org.opencontainers.image.description="Competitive Pokemon TCG deck refinement CLI"
 LABEL org.opencontainers.image.licenses="MIT"
 

@@ -102,7 +102,8 @@ describe('Phase 6 — Config and auth', () => {
       }
     );
     const output = proc.stdout.toString() + proc.stderr.toString();
-    expect(output).toMatch(/source:\s*config/i);
+    // auth show lists every provider; the anthropic key line ends with its source.
+    expect(output).toMatch(/key:\s+sk-ant-\*+\s+\(config\)/i);
   });
 
   test('johto auth show source label is "env" when ANTHROPIC_API_KEY env overrides', () => {
@@ -112,12 +113,13 @@ describe('Phase 6 — Config and auth', () => {
       withConfig({ ANTHROPIC_API_KEY: 'sk-ant-env-override-key' })
     );
     const output = stdout + stderr;
-    expect(output).toMatch(/source:\s*env/i);
+    expect(output).toMatch(/key:\s+sk-ant-\*+\s+\(env\)/i);
   });
 
   test('johto auth set with unknown provider exits non-zero', () => {
     const { exitCode, stdout, stderr } = runCliFromSource(
-      ['auth', 'set', 'openai', 'sk-some-key'],
+      // openai is a supported provider now; use a name that is not.
+      ['auth', 'set', 'not-a-provider', 'sk-some-key'],
       withConfig()
     );
     const output = stdout + stderr;

@@ -15,7 +15,9 @@ import { mcpCall, MCP_AVAILABLE, DB_AVAILABLE, DECK_PATH, DB_PATH } from './help
 const skip = !MCP_AVAILABLE || !DB_AVAILABLE;
 const skipReason = !MCP_AVAILABLE
   ? 'MCP release binary not found — run: cargo build --release --manifest-path apps/mcp-server/Cargo.toml'
-  : 'SQLite database not found at ' + DB_PATH;
+  : DB_PATH
+    ? 'tcg-data snapshot not found at ' + DB_PATH
+    : 'no @johto-ai/tcg-data snapshot (run bun install, or set DATABASE_PATH)';
 
 // Temp files written by tests that need malformed decks
 const tmpDir = import.meta.dir;

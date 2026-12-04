@@ -4,9 +4,16 @@ import { join, resolve } from 'node:path';
 
 export const MONOREPO_ROOT = resolve(join(import.meta.dir, '../../..'));
 
+// The MCP server reads a @johto-ai/tcg-data snapshot (published by pokemon-tcg-client),
+// not the legacy root database/pokemon-data.sqlite3.db. `bun install` fetches it as a
+// dependency of the @johto-ai/cli workspace; DATABASE_PATH or JOHTO_DB_PATH overrides
+// it. If neither resolves to a file, the database-dependent phases skip.
+export const INSTALLED_SNAPSHOT = join(
+  MONOREPO_ROOT,
+  'dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db'
+);
 export const DB_PATH =
-  process.env['DATABASE_PATH'] ??
-  join(MONOREPO_ROOT, 'database/pokemon-data.sqlite3.db');
+  process.env['DATABASE_PATH'] ?? process.env['JOHTO_DB_PATH'] ?? INSTALLED_SNAPSHOT;
 
 export const DECK_PATH = join(
   MONOREPO_ROOT,
@@ -25,7 +32,7 @@ export const CLI_BIN = join(
 
 export const MCP_AVAILABLE = await Bun.file(MCP_BIN).exists();
 export const CLI_AVAILABLE = await Bun.file(CLI_BIN).exists();
-export const DB_AVAILABLE  = await Bun.file(DB_PATH).exists();
+export const DB_AVAILABLE  = DB_PATH !== '' && (await Bun.file(DB_PATH).exists());
 export const SOURCE_AVAILABLE = true;
 
 // Named env-var values for packaged-binary-compatible path injection
@@ -86,6 +93,7 @@ export function runCli(
   const proc = Bun.spawnSync([CLI_BIN, ...args], {
     env: {
       ...process.env,
+      NO_COLOR: '1',
       DATABASE_PATH: DB_PATH,
       JOHTO_MCP_SERVER_PATH: MCP_BIN,
       JOHTO_DB_PATH: DB_PATH,
@@ -111,6 +119,9 @@ export function runCliFromSource(
     {
       env: {
         ...process.env,
+        // Plain output: CI sets CI=true, which turns picocolors on and splits
+        // "✓ CLI binary" with ANSI codes.
+        NO_COLOR: '1',
         DATABASE_PATH: DB_PATH,
         JOHTO_MCP_SERVER_PATH: MCP_BIN,
         JOHTO_DB_PATH: DB_PATH,
@@ -130,7 +141,7 @@ export function runCliFromSource(
 
 // ── Browser server helper ─────────────────────────────────────────────────────
 //
-// Spawns the CLI in --provider chrome mode, waits for the server URL to appear
+// Spawns the CLI in browser mode (`run --browser`), waits for the server URL to appear
 // on stdout, then returns the port and a stop() function.
 
 export interface BrowserHandle {
@@ -143,9 +154,17 @@ export async function startBrowserServer(
   timeoutMs = 8_000
 ): Promise<BrowserHandle> {
   const proc = Bun.spawn(
-    [CLI_BIN, '--provider', 'chrome', ...extraArgs],
+    [CLI_BIN, 'run', '--browser', ...extraArgs],
     {
-      env: { ...process.env, DATABASE_PATH: DB_PATH },
+      env: {
+        ...process.env,
+        // Plain output: CI sets CI=true, which turns picocolors on and splits
+        // "✓ CLI binary" with ANSI codes.
+        NO_COLOR: '1',
+        DATABASE_PATH: DB_PATH,
+        JOHTO_MCP_SERVER_PATH: MCP_BIN,
+        JOHTO_DB_PATH: DB_PATH,
+      },
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',

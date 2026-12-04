@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, isAbsolute } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parse, stringify } from 'smol-toml';
 import * as z from 'zod/mini';
@@ -42,20 +43,47 @@ export async function saveConfig(config: JohtoConfig): Promise<void> {
   await writeFile(path, toml, 'utf-8');
 }
 
-export async function resolveApiKey(): Promise<string | undefined> {
-  const envKey = process.env['ANTHROPIC_API_KEY'];
-  if (envKey) return envKey;
-
-  const config = await loadConfig();
-  return config.anthropic?.api_key;
+/**
+ * Resolve the @johto-ai/tcg-data SQLite snapshot the MCP server should read.
+ *
+ * `JOHTO_DB_PATH` (or `paths.card_data` in config) may point at either the
+ * `pokemon-data.sqlite3.db` file itself or the snapshot's `manifest.json`, in
+ * which case `database.path` is resolved relative to the manifest.
+ *
+ * Running from source with neither set, it falls back to the snapshot that
+ * `bun install` puts in the repo for @johto-ai/cli. Without that fallback the
+ * MCP server would apply its own default, the retired root database/ file.
+ */
+export async function resolveDbPath(): Promise<string | undefined> {
+  const configured = process.env['JOHTO_DB_PATH'] ?? (await loadConfig()).paths?.card_data;
+  if (configured) {
+    return configured.endsWith('.json') ? resolveManifestDatabase(configured) : configured;
+  }
+  // Only a source checkout has a file:// module URL; a compiled binary does not.
+  if (import.meta.url.startsWith('file://')) {
+    const root = new URL('../../../..', import.meta.url).pathname;
+    const installed = join(
+      root,
+      'dist-packages/cli/node_modules/@johto-ai/tcg-data/data/pokemon-data.sqlite3.db'
+    );
+    if (existsSync(installed)) return installed;
+  }
+  return undefined;
 }
 
-export async function resolveDbPath(): Promise<string | undefined> {
-  const envPath = process.env['JOHTO_DB_PATH'];
-  if (envPath) return envPath;
-
-  const config = await loadConfig();
-  return config.paths?.card_data;
+async function resolveManifestDatabase(manifestPath: string): Promise<string> {
+  try {
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf-8')) as {
+      database?: { path?: string };
+    };
+    const relative = manifest.database?.path;
+    if (typeof relative === 'string' && relative.length > 0) {
+      return isAbsolute(relative) ? relative : join(dirname(manifestPath), relative);
+    }
+  } catch {
+    // Fall through: callers report a missing/invalid database at this path.
+  }
+  return manifestPath;
 }
 
 export async function resolveMcpServerPath(): Promise<string | undefined> {
