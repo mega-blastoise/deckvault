@@ -34,6 +34,9 @@ if (pageBuild.exitCode !== 0) {
   process.exit(1);
 }
 
+// Release builds pass the tag (johto/vX.Y.Z) or a bare version; local builds report `dev`.
+const VERSION = (process.env.JOHTO_VERSION || 'dev').replace(/^(?:johto\/)?v/, '');
+
 const requestedSuffix = Bun.argv[2];
 const targets = requestedSuffix
   ? TARGETS.filter((t) => t.suffix === requestedSuffix)
@@ -61,6 +64,7 @@ for (const target of targets) {
       `--target=${target.bunTarget}`,
       '--minify',
       '--sourcemap=none',
+      `--define=__JOHTO_VERSION__=${JSON.stringify(VERSION)}`,
       `--outfile=${join(binDir, 'johto')}`
     ],
     { stdout: 'inherit', stderr: 'inherit' }
