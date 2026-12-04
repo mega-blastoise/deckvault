@@ -101,6 +101,9 @@ jobs:
 
       - name: Assemble dist-packages from artifacts
         run: |
+          # Artifacts travel as zip and lose the executable bit; restore it before
+          # anything (npm tarballs, release tarballs) is packed from them.
+          chmod +x dist-packages-artifacts/*/bin/*
           for suffix in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
             cp -r dist-packages-artifacts/cli-${suffix} dist-packages/cli-platforms/${suffix}
             cp -r dist-packages-artifacts/mcp-server-${suffix} dist-packages/mcp-server-platforms/${suffix}
@@ -113,11 +116,23 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          # Skip versions already on npm so a rerun after a later step fails can
+          # still reach the Docker and GitHub Release steps.
+          publish() {
+            local name version
+            name="$(node -p "require('./$1/package.json').name")"
+            version="$(node -p "require('./$1/package.json').version")"
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "skip ${name}@${version}: already published"
+            else
+              (cd "$1" && npm publish --access public --provenance)
+            fi
+          }
           for suffix in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
-            (cd "dist-packages/cli-platforms/${suffix}" && npm publish --access public --provenance)
-            (cd "dist-packages/mcp-server-platforms/${suffix}" && npm publish --access public --provenance)
+            publish "dist-packages/cli-platforms/${suffix}"
+            publish "dist-packages/mcp-server-platforms/${suffix}"
           done
-          (cd dist-packages/cli && npm publish --access public --provenance)
+          publish dist-packages/cli
 
       - name: Build and push multi-arch Docker image
         uses: docker/build-push-action@v5
@@ -141,9 +156,14 @@ jobs:
                 -C "${ROOT}/dist-packages-artifacts/cli-${suffix}" bin \
                 -C "${ROOT}/dist-packages-artifacts/mcp-server-${suffix}" bin
           done
-          gh release create ${{ github.ref_name }} \
-            --title "johto v${VERSION}" \
-            --generate-notes \
-            johto-${VERSION}-*.tar.gz
+          TAG="${{ github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber johto-${VERSION}-*.tar.gz
+          else
+            gh release create "$TAG" \
+              --title "johto v${VERSION}" \
+              --generate-notes \
+              johto-${VERSION}-*.tar.gz
+          fi
         env:
           GH_TOKEN: ${{ secrets.DECKVAULT_GHCR_GITHUB_TOKEN }}

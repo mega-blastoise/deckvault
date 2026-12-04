@@ -30,6 +30,7 @@ URL="https://github.com/$REPO/releases/download/$TAG/johto-$VERSION-$SUFFIX.tar.
 mkdir -p "$INSTALL_DIR/bin" "$BIN_DIR"
 echo "Downloading $URL ..."
 curl -fsSL "$URL" | tar -xz -C "$INSTALL_DIR"
+chmod +x "$INSTALL_DIR/bin/johto" "$INSTALL_DIR/bin/pokemon-mcp-server"
 
 ln -sf "$INSTALL_DIR/bin/johto"              "$BIN_DIR/johto"
 ln -sf "$INSTALL_DIR/bin/pokemon-mcp-server" "$BIN_DIR/pokemon-mcp-server"
