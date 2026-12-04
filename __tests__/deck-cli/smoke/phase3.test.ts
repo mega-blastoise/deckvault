@@ -36,7 +36,8 @@ describe.skipIf(skip)(`Phase 3 — CLI application guards${skip ? ` (SKIP: ${ski
   test('--version exits and prints version number', () => {
     const { stdout, stderr } = runCli(['--version']);
     const output = stdout + stderr;
-    expect(output).toMatch(/0\.1\.0/);
+    // Release builds inject the tag's version; this dev build reports `dev`.
+    expect(output).toMatch(/johto\/(dev|\d+\.\d+\.\d+(-[\w.]+)?)\s/);
   });
 
   test('--provider invalid exits non-zero with "Unknown provider"', () => {
