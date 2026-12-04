@@ -1,11 +1,10 @@
-use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
 use crate::domains::db::Database;
-use crate::domains::deck::{parse_deck_file, validate_deck};
+use crate::domains::deck::{deck_from_arguments, deck_input_schema_properties, validate_deck};
 use crate::protocol::mcp::{CallToolResult, Content};
 use crate::registry::tool::{Tool, ToolError};
 
@@ -26,35 +25,20 @@ impl Tool for ValidateDeckTool {
     }
 
     fn description(&self) -> &str {
-        "Validate a deck file for Standard format legality. Checks: exactly 60 cards, \
-         no duplicate IDs, quantity limits (max 4 for non-Basic Energy), and regulation \
-         marks for current Standard (H/I/J). Returns a structured violation report."
+        "Validate a deck for current Standard (regulation marks H/I/J). Checks: exactly 60 \
+         cards; max 4 copies per card name across printings (Basic Energy exempt); at least \
+         1 Basic Pokémon; at most 1 ACE SPEC; at most 1 Radiant; every card legal by its \
+         regulation mark or a same-name H/I/J reprint. Pass the deck as `path`, inline \
+         `deck`, or pasted `decklist`. Returns a structured violation report."
     }
 
     fn input_schema(&self) -> Value {
-        json!({
-            "type": "object",
-            "required": ["path"],
-            "properties": {
-                "path": {
-                    "type": "string",
-                    "description": "Absolute or relative path to the deck TOML or JSON file"
-                }
-            }
-        })
+        json!({ "type": "object", "properties": deck_input_schema_properties() })
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {
-        let path_str = arguments
-            .get("path")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| ToolError::InvalidArguments("path is required".to_string()))?;
-
-        let path = Path::new(path_str);
-        let deck_file = parse_deck_file(path).map_err(|e| {
-            ToolError::ExecutionFailed(format!("Failed to parse deck file: {e}"))
-        })?;
-
+        let deck_file =
+            deck_from_arguments(&arguments, &self.db).map_err(ToolError::InvalidArguments)?;
         let report = validate_deck(&deck_file, &self.db);
         let json_text = serde_json::to_string_pretty(&report)
             .map_err(|e| ToolError::ExecutionFailed(e.to_string()))?;

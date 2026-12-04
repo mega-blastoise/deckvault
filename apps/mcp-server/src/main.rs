@@ -10,6 +10,7 @@ use pokemon_mcp_server::tools::{
     get_card_by_id::GetCardByIdTool,
     get_price_info::GetPriceInfoTool,
     get_set_cards::GetSetCardsTool,
+    import_decklist::ImportDecklistTool,
     list_sets::ListSetsTool,
     load_deck::LoadDeckTool,
     search_cards::SearchCardsTool,
@@ -33,15 +34,20 @@ async fn main() -> anyhow::Result<()> {
         Database::open(db_path.as_ref())
             .map_err(|e| anyhow::anyhow!(
                 "Failed to open card database at {db_path:?}: {e}. \
-                 Set DATABASE_PATH to the location of pokemon-data.sqlite3.db \
-                 or install @johto/card-data via the CLI."
+                 Set DATABASE_PATH to a @johto-ai/tcg-data snapshot \
+                 (pokemon-data.sqlite3.db built by pokemon-tcg-client)."
             ))?
     );
 
+    let identity = db.identity();
     tracing::info!(
-        "Database opened: {} cards, {} sets",
+        "tcg-data snapshot opened: {} cards, {} sets (schema v{}, data {}, source {}@{})",
         db.card_count()?,
-        db.set_count()?
+        db.set_count()?,
+        identity.schema_version,
+        identity.data_version,
+        identity.source_repository,
+        identity.source_commit
     );
 
     // Create pricing client
@@ -58,6 +64,7 @@ async fn main() -> anyhow::Result<()> {
     registry.register(LoadDeckTool::new(Arc::clone(&db)));
     registry.register(ValidateDeckTool::new(Arc::clone(&db)));
     registry.register(AnalyzeProbabilityTool::new(Arc::clone(&db)));
+    registry.register(ImportDecklistTool::new(Arc::clone(&db)));
 
     tracing::info!("Registered {} tools", registry.tool_count());
 

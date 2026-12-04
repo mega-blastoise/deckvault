@@ -1,0 +1,126 @@
+name = "Mega Lopunny ex"
+format = "standard"
+regulation_marks = ["H", "I", "J"]
+
+[meta]
+source = "PTCGL export, 2026-11-15; exact printings from the export, resolved against pokemon-tcg-data 39a26a1"
+notes = "Boss's Orders PAL 172 is printed as Boss's Orders (Ghetsis); same card name as the I-mark reprints for deck rules."
+
+# Pokémon — 19
+[[cards]]
+id = "me2pt5-280"         # Lillie's Clefairy ex [I]
+quantity = 1
+
+[[cards]]
+id = "sv8pt5-80"          # Dudunsparce [H]
+quantity = 3
+
+[[cards]]
+id = "me2-83"             # Buneary [I]
+quantity = 3
+
+[[cards]]
+id = "sv9-120"            # Dunsparce [I]
+quantity = 2
+
+[[cards]]
+id = "me2pt5-250"         # Fan Rotom [H]
+quantity = 1
+
+[[cards]]
+id = "me2pt5-62"          # Stunfisk [I]
+quantity = 1
+
+[[cards]]
+id = "sv8pt5-79"          # Dunsparce [H]
+quantity = 1
+
+[[cards]]
+id = "me2-84"             # Mega Lopunny ex [I]
+quantity = 2
+
+[[cards]]
+id = "sv10-10"            # Shaymin [I]
+quantity = 1
+
+[[cards]]
+id = "me2pt5-39"          # Psyduck [I]
+quantity = 1
+
+[[cards]]
+id = "me2-14"             # Moltres [I]
+quantity = 1
+
+[[cards]]
+id = "sv6pt5-40"          # Genesect [H]
+quantity = 1
+
+[[cards]]
+id = "me55-66"            # Mew ex [J]
+quantity = 1
+
+# Trainer — 34
+[[cards]]
+id = "me1-184"            # Lillie's Determination [I]
+quantity = 3
+
+[[cards]]
+id = "me1-167"            # Buddy-Buddy Poffin [H]
+quantity = 4
+
+[[cards]]
+id = "me2-85"             # Battle Cage [I]
+quantity = 3
+
+[[cards]]
+id = "me2-123"            # Switch [I]
+quantity = 1
+
+[[cards]]
+id = "zsv10pt5-84"        # Pokégear 3.0 [I]
+quantity = 2
+
+[[cards]]
+id = "sv6pt5-61"          # Night Stretcher [H]
+quantity = 1
+
+[[cards]]
+id = "sv2-172"            # Boss's Orders (Ghetsis) [G]
+quantity = 3
+
+[[cards]]
+id = "rsv10pt5-171"       # Hilda [I]
+quantity = 3
+
+[[cards]]
+id = "me3-113"            # Poké Pad [J]
+quantity = 4
+
+[[cards]]
+id = "me4-113"            # Special Red Card [J]
+quantity = 1
+
+[[cards]]
+id = "me2pt5-181"         # Air Balloon [I]
+quantity = 3
+
+[[cards]]
+id = "me1-132"            # Wally's Compassion [I]
+quantity = 3
+
+[[cards]]
+id = "me2pt5-264"         # Ultra Ball [I]
+quantity = 3
+
+# Energy — 7
+[[cards]]
+id = "zsv10pt5-86"        # Prism Energy [I]
+quantity = 3
+
+[[cards]]
+id = "sv8-191"            # Enriching Energy [H]
+quantity = 1
+
+[[cards]]
+id = "sv5-161"            # Mist Energy [H]
+quantity = 3

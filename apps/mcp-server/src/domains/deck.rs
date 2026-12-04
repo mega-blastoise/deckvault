@@ -3,7 +3,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::domains::card::PokemonCard;
-use crate::domains::db::Database;
+use crate::domains::db::{rules_name, Database};
 
 /// Raw deck file as parsed from TOML or JSON — no card enrichment
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -19,6 +19,97 @@ pub struct DeckFile {
 pub struct DeckCardEntry {
     pub id: String,
     pub quantity: u32,
+}
+
+/// Inline deck passed as a tool argument; everything but `cards` is optional.
+#[derive(Debug, Clone, Deserialize)]
+struct InlineDeck {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    format: Option<String>,
+    #[serde(default)]
+    regulation_marks: Option<Vec<String>>,
+    cards: Vec<DeckCardEntry>,
+    #[serde(default)]
+    meta: Option<std::collections::HashMap<String, String>>,
+}
+
+/// JSON Schema fragment shared by every deck tool: exactly one of `path`, `deck`
+/// or `decklist` identifies the deck.
+pub fn deck_input_schema_properties() -> serde_json::Value {
+    serde_json::json!({
+        "path": {
+            "type": "string",
+            "description": "Path to a deck TOML or JSON file on the server's machine"
+        },
+        "deck": {
+            "type": "object",
+            "description": "Inline deck: {name?, cards: [{id, quantity}]}. Card IDs are '<setId>-<number>' (e.g. 'me2-84'). Use this to test edits without writing a file.",
+            "properties": {
+                "name": { "type": "string" },
+                "cards": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["id", "quantity"],
+                        "properties": { "id": { "type": "string" }, "quantity": { "type": "integer", "minimum": 1 } }
+                    }
+                }
+            },
+            "required": ["cards"]
+        },
+        "decklist": {
+            "type": "string",
+            "description": "Pasted Pokémon TCG Live export or RK9 list text; resolved as by import_decklist"
+        }
+    })
+}
+
+/// Resolve the deck named by a tool call's `path` / `deck` / `decklist` argument.
+pub fn deck_from_arguments(arguments: &serde_json::Value, db: &Database) -> Result<DeckFile, String> {
+    let given = ["path", "deck", "decklist"]
+        .iter()
+        .filter(|k| arguments.get(**k).is_some_and(|v| !v.is_null()))
+        .count();
+    if given != 1 {
+        return Err("provide exactly one of: path, deck, decklist".to_string());
+    }
+    if let Some(path) = arguments.get("path").and_then(|v| v.as_str()) {
+        return parse_deck_file(Path::new(path)).map_err(|e| format!("Failed to parse deck file: {e}"));
+    }
+    if let Some(deck) = arguments.get("deck") {
+        let inline: InlineDeck =
+            serde_json::from_value(deck.clone()).map_err(|e| format!("Invalid inline deck: {e}"))?;
+        return Ok(DeckFile {
+            name: inline.name.unwrap_or_else(|| "Inline deck".to_string()),
+            format: inline.format.unwrap_or_else(|| "standard".to_string()),
+            regulation_marks: inline
+                .regulation_marks
+                .unwrap_or_else(|| STANDARD_LEGAL_MARKS.iter().map(|s| s.to_string()).collect()),
+            cards: inline.cards,
+            meta: inline.meta,
+        });
+    }
+    let text = arguments
+        .get("decklist")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "decklist must be a string".to_string())?;
+    let imported = crate::domains::decklist::import_decklist(db, text, None);
+    if imported.unresolved_lines > 0 {
+        let bad: Vec<String> = imported
+            .lines
+            .iter()
+            .filter(|l| l.card_id.is_none())
+            .map(|l| format!("line {}: {} ({})", l.line, l.raw.trim(), l.problem.clone().unwrap_or_default()))
+            .collect();
+        return Err(format!(
+            "{} decklist line(s) could not be resolved; fix them or call import_decklist for details:\n{}",
+            imported.unresolved_lines,
+            bad.join("\n")
+        ));
+    }
+    Ok(imported.deck)
 }
 
 /// Deck with full card data resolved from the database
@@ -53,6 +144,7 @@ pub struct DeckValidationReport {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ValidationViolation {
     pub rule: String,
     pub message: String,
@@ -153,36 +245,62 @@ pub fn validate_deck(deck: &DeckFile, db: &Database) -> DeckValidationReport {
         });
     }
 
-    // Enrich cards from DB for R4 and legality checks
+    // Enrich cards from DB for R4, R7–R9 and legality checks.
+    // R4 counts copies by card NAME across printings (official rule), so it is
+    // evaluated after the loop from this map.
+    let mut copies_by_name: std::collections::BTreeMap<String, (u32, Vec<String>)> =
+        std::collections::BTreeMap::new();
+    let mut ace_spec_total: u32 = 0;
+    let mut radiant_total: u32 = 0;
+    let mut basic_pokemon_total: u32 = 0;
+
     for entry in &deck.cards {
         match db.get_card_by_id(&entry.id) {
             Ok(Some(card)) => {
                 let is_basic_energy = card.supertype == "Energy"
                     && card.subtypes.iter().any(|s| s == "Basic");
+                let has_subtype = |s: &str| card.subtypes.iter().any(|x| x.eq_ignore_ascii_case(s));
 
-                // R4: four-copy limit
-                if !is_basic_energy && entry.quantity > 4 {
-                    violations.push(ValidationViolation {
-                        rule: "R4".to_string(),
-                        message: format!(
-                            "\"{}\" ({}) has quantity {}; max 4 for non-Basic Energy",
-                            card.name, entry.id, entry.quantity
-                        ),
-                        card_id: Some(entry.id.clone()),
-                    });
+                if !is_basic_energy {
+                    let slot = copies_by_name.entry(rules_name(&card.name).to_string()).or_default();
+                    slot.0 += entry.quantity;
+                    slot.1.push(entry.id.clone());
+                }
+                if has_subtype("ACE SPEC") {
+                    ace_spec_total += entry.quantity;
+                }
+                if has_subtype("Radiant") {
+                    radiant_total += entry.quantity;
+                }
+                if card.supertype == "Pokémon" && has_subtype("Basic") {
+                    basic_pokemon_total += entry.quantity;
                 }
 
-                // Legality: regulation mark
-                if let Some(ref reg_mark) = card.regulation_mark {
-                    if !reg_mark.is_empty()
-                        && !STANDARD_LEGAL_MARKS.contains(&reg_mark.as_str())
-                    {
+                // Legality: regulation mark. Basic Energy is legal in every
+                // format regardless of mark. Everything else must carry a
+                // current mark — a blank one means the card predates marks
+                // entirely (pre Sword & Shield) and so rotated out long ago —
+                // unless a same-name reprint with a current mark exists.
+                if !is_basic_energy {
+                    let mark = card.regulation_mark.as_deref().unwrap_or("");
+                    let reprinted = !STANDARD_LEGAL_MARKS.contains(&mark)
+                        && db
+                            .has_printing_with_mark(&card.name, STANDARD_LEGAL_MARKS)
+                            .unwrap_or(false);
+                    if !STANDARD_LEGAL_MARKS.contains(&mark) && !reprinted {
                         violations.push(ValidationViolation {
                             rule: "LEGALITY".to_string(),
-                            message: format!(
-                                "\"{}\" ({}) has regulation mark {}; not legal in current Standard (H/I/J)",
-                                card.name, entry.id, reg_mark
-                            ),
+                            message: if mark.is_empty() {
+                                format!(
+                                    "\"{}\" ({}) has no regulation mark; not legal in current Standard (H/I/J)",
+                                    card.name, entry.id
+                                )
+                            } else {
+                                format!(
+                                    "\"{}\" ({}) has regulation mark {}; not legal in current Standard (H/I/J)",
+                                    card.name, entry.id, mark
+                                )
+                            },
                             card_id: Some(entry.id.clone()),
                         });
                     }
@@ -196,6 +314,47 @@ pub fn validate_deck(deck: &DeckFile, db: &Database) -> DeckValidationReport {
                 unknown_ids.push(entry.id.clone());
             }
         }
+    }
+
+    // R4: four-copy limit by card name (Basic Energy exempt)
+    for (name, (count, ids)) in &copies_by_name {
+        if *count > 4 {
+            violations.push(ValidationViolation {
+                rule: "R4".to_string(),
+                message: format!(
+                    "\"{name}\" appears {count} times across {}; max 4 copies per name for non-Basic Energy",
+                    ids.join(", ")
+                ),
+                card_id: ids.first().cloned(),
+            });
+        }
+    }
+
+    // R7: at least one Basic Pokémon
+    if basic_pokemon_total == 0 && !deck.cards.is_empty() {
+        violations.push(ValidationViolation {
+            rule: "R7".to_string(),
+            message: "Deck contains no Basic Pokémon; at least 1 is required".to_string(),
+            card_id: None,
+        });
+    }
+
+    // R8: at most one ACE SPEC card in total
+    if ace_spec_total > 1 {
+        violations.push(ValidationViolation {
+            rule: "R8".to_string(),
+            message: format!("Deck contains {ace_spec_total} ACE SPEC cards; at most 1 allowed"),
+            card_id: None,
+        });
+    }
+
+    // R9: at most one Radiant Pokémon in total
+    if radiant_total > 1 {
+        violations.push(ValidationViolation {
+            rule: "R9".to_string(),
+            message: format!("Deck contains {radiant_total} Radiant Pokémon; at most 1 allowed"),
+            card_id: None,
+        });
     }
 
     DeckValidationReport {
