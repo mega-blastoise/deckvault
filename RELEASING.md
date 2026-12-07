@@ -246,7 +246,7 @@ commit.
 | Credential | Where | Notes |
 |---|---|---|
 | `GITHUB_TOKEN` | automatic | Pushes the GHCR image and creates the GitHub Release. The ghcr.io `johto` package must grant this repo **Write** under Package settings → Manage Actions access. |
-| npm trusted publishing | npmjs.com, per package | OIDC via `id-token: write`; nothing to rotate. Set up once per package: `npx -y npm@11 trust github @johto-ai/<pkg> --file release.yml --repository mega-blastoise/deckvault --allow-publish --yes` (`npm trust` needs npm ≥ 11.10), or on the package's Settings page. |
+| npm trusted publishing | npmjs.com, per package | OIDC via `id-token: write`; nothing to rotate. Configured for all nine packages (2026-12-06); check with `npx -y npm@11.21.3 trust list @johto-ai/<pkg>`. To add a package: `npx -y npm@11.21.3 trust github @johto-ai/<pkg> --file release.yml --repository mega-blastoise/deckvault --allow-publish --yes`, or use the package's Settings page. Pin an exact npm version: `npm trust` needs npm ≥ 11.10, and `npx npm@11` silently reuses an older installed 11.x. |
 | `NPM_TOKEN` | repo secret | Fallback while any package lacks a trusted publisher. Granular write tokens expire after at most 90 days; an expired one fails `npm publish` with `E404 … PUT`. |
 
 ---
