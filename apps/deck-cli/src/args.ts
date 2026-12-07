@@ -1,6 +1,7 @@
 import cac from 'cac';
 
 import { resolveMcpServerPath } from './config/loader';
+import { VERSION } from './version';
 
 export async function resolveDefaultMcpPath(): Promise<string> {
   const fromConfig = await resolveMcpServerPath();
@@ -144,6 +145,6 @@ export function cli() {
     });
 
   cli.help();
-  cli.version('0.1.0');
+  cli.version(VERSION);
   return cli;
 }
