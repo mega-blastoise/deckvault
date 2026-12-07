@@ -325,8 +325,8 @@ dist-tag (`JOHTO_DATA_TAG`, default `preview` until tcg-data 1.0).
 
 | Secret | Scope | Used by |
 |---|---|---|
-| `NPM_TOKEN` | repo | `release.yml` for `npm publish --provenance` |
-| `GITHUB_TOKEN` | auto | GHCR auth + `gh release create`; `id-token: write` permission required for npm provenance attestation |
+| `NPM_TOKEN` | repo | Fallback for `npm publish` until all nine packages use trusted publishing (see RELEASING.md § Credentials); granular tokens expire after at most 90 days |
+| `GITHUB_TOKEN` | auto | GHCR auth + `gh release create`; the ghcr.io `johto` package must grant this repo Write under Manage Actions access. `id-token: write` is required for npm trusted publishing and provenance |
 
 The workflows declare `permissions: { contents: write, packages: write, id-token: write }`.
 Do not remove `id-token: write` — without it, `--provenance` silently degrades and the

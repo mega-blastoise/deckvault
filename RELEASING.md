@@ -203,6 +203,19 @@ that version. Check first:
 npm view @johto-ai/cli@X.Y.Z version    # 404 means the slot is free
 ```
 
+### CI failed after npm publish (Docker or GitHub Release step)
+
+Every npm package is published, so the version is taken. Fix the cause (usually
+credentials, see below), then re-run only the failed job:
+
+```bash
+gh run rerun <run-id> --failed --repo mega-blastoise/deckvault
+```
+
+The publish step skips package versions already on npm, and the release step
+uploads to an existing GitHub Release, so a rerun picks up where it stopped.
+Reruns read the current secrets and reuse the build artifacts.
+
 ### CI failed partway through publishing
 
 Some packages are on npm, some are not. **Do not reuse the version.** Cut the
@@ -228,6 +241,14 @@ git branch -r --contains <sha>
 If it is on `mega-blastoise/main`, do not reset or amend. Fix forward with a new
 commit.
 
+### Credentials
+
+| Credential | Where | Notes |
+|---|---|---|
+| `GITHUB_TOKEN` | automatic | Pushes the GHCR image and creates the GitHub Release. The ghcr.io `johto` package must grant this repo **Write** under Package settings → Manage Actions access. |
+| npm trusted publishing | npmjs.com, per package | OIDC via `id-token: write`; nothing to rotate. Set up once per package: `npx -y npm@11 trust github @johto-ai/<pkg> --file release.yml --repository mega-blastoise/deckvault --allow-publish --yes` (`npm trust` needs npm ≥ 11.10), or on the package's Settings page. |
+| `NPM_TOKEN` | repo secret | Fallback while any package lacks a trusted publisher. Granular write tokens expire after at most 90 days; an expired one fails `npm publish` with `E404 … PUT`. |
+
 ---
 
 ## What CI actually does
@@ -235,10 +256,12 @@ commit.
 `.github/workflows/release.yml`, on `johto/v*.*.*`:
 
 1. **build-rust** (4 jobs) — `pack-platform.sh` per target. linux via `cross`,
-   darwin on `macos-14`. Produces the binary *and* generates that platform's
+   darwin on `macos-15`. Produces the binary *and* generates that platform's
    `package.json` from `_template/package.json.tmpl`. Those manifests are not in
    source and must not be committed.
-2. **build-bun** (4 jobs) — `bun apps/deck-cli/build/compile.ts <suffix>`.
+2. **build-bun** (4 jobs) — `bun install --os='*' --cpu='*'` (cross-compiling needs
+   every platform's native optional deps), then `bun apps/deck-cli/build/compile.ts <suffix>`
+   with `JOHTO_VERSION` set from the tag so `johto --version` reports it.
 3. **publish** — downloads all artifacts, assembles `dist-packages/`, runs
    `stamp-release-versions.ts <tag>` (which also rewrites `workspace:*` deps to
    the concrete version), publishes each package from inside its own directory,
