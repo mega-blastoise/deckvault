@@ -512,3 +512,38 @@ fn deck_tools_reject_ambiguous_or_unresolvable_input() {
     assert!(is_error, "{msg}");
     assert!(msg.as_str().unwrap().contains("Totally Made Up Card"), "names the bad line: {msg}");
 }
+
+// ── shared decklist conformance ──────────────────────────────────────────────
+
+/// Runs the resolution contract shared with `@johto-ai/decklist`
+/// (pokemon-tcg-client packages/decklist/conformance/cases.json, vendored as
+/// tests/fixtures/decklist-conformance.json). A line counts as resolved to its
+/// printing only when the resolution is "exact"; anything else is by name.
+#[test]
+fn import_decklist_passes_shared_conformance_cases() {
+    let raw = include_str!("fixtures/decklist-conformance.json");
+    let spec: serde_json::Value = serde_json::from_str(raw).unwrap();
+    let mut failures = Vec::new();
+    for case in spec["cases"].as_array().unwrap() {
+        let id = case["id"].as_str().unwrap();
+        let (is_error, body) = tool("import_decklist", serde_json::json!({ "decklist": case["list"], "name": id }));
+        let lines = body["lines"].as_array().map(Vec::as_slice).unwrap_or_default();
+        if is_error || lines.len() != 1 {
+            failures.push(format!("{id}: expected one card line, got {body}"));
+            continue;
+        }
+        let line = &lines[0];
+        let card_id = match (&case["cardId"], line["resolution"].as_str()) {
+            (serde_json::Value::String(s), _) if s == "*" => serde_json::json!("*"),
+            (_, Some("exact")) => line["cardId"].clone(),
+            _ => serde_json::Value::Null,
+        };
+        if card_id != case["cardId"] || line["resolvedName"] != case["name"] {
+            failures.push(format!(
+                "{id}: expected {} / {}, got {card_id} / {} ({})",
+                case["cardId"], case["name"], line["resolvedName"], line["resolution"]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "conformance failures:\n{}", failures.join("\n"));
+}
