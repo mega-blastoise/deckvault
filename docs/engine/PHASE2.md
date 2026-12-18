@@ -157,3 +157,39 @@ The Mega Lopunny ex list has no missing, partial or opponent-pending cards.
 Goldfish: `Step::opponent_only` and `Continuous::opponent_only` now decide
 which cards do nothing without an opponent, so goldfish games still skip
 them now that they have real effects.
+
+## Slice 6: two-player games
+
+`versus` plays two decklists against each other to a result:
+
+```sh
+versus --a <list> --b <list> [--a-plan <plan>] [--b-plan <plan>] \
+       [--db <tcg-data sqlite>] [--n 1000] [--seed 1] [--max-turns 60]
+versus ... --trace N [--second]
+```
+
+- Each seed is played twice, once with each list going first, on the same
+  shuffles. A's win rate is reported going first, going second and
+  overall, with Wilson 95% intervals, plus ties, unfinished games (turn
+  cap) and games stopped on unimplemented text.
+- `--trace N` prints every decision: both boards (damage, Energy, Tool),
+  Prizes and deck sizes, the Stadium, the chooser's hand and choice, and
+  the attacks, damage, Knock Outs and Prizes in between. Damage counters
+  placed by effects (Phantom Dive, Adrena-Brain) show on the boards, not as
+  lines of their own.
+- Both sides use the heuristic player unless a plan is given; a plan
+  scripts the setup turns and falls back to the heuristic.
+
+Heuristic player changes, found by reading traces:
+
+- With an opponent in play, Trainers that act only on the opponent are
+  played; gust effects only when the Active can Knock Out the target.
+- Counter-placing choices skip targets Battle Cage protects.
+- Energy is attached where it brings an attack closer to its cost, not
+  wherever the Pokémon has fewer Energy than its largest cost (two Fire
+  don't pay for Phantom Dive). Goldfish Dragapult ex reaches Phantom Dive
+  by turn 3 17.4% of the time going first, up from 14.2%; the other
+  fixture decks and plan-driven results are unchanged.
+
+The heuristic player is a baseline, not a strong player: win rates
+measure the decks as it plays them.
