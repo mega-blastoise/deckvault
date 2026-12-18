@@ -105,7 +105,24 @@ impl Goldfish {
                 } else {
                     12
                 };
-                base - 15 * have
+                // Never one Knock Out from losing: with an opponent, keep
+                // backups on the Bench (or Basics in hand to bench).
+                let backups = obs.bench(obs.me).len() as i32
+                    + obs
+                        .hand()
+                        .iter()
+                        .filter(|&&h| h != c && obs.info(h).is_basic_pokemon())
+                        .count() as i32;
+                let thin = if !Self::has_opponent(obs) {
+                    0
+                } else {
+                    match backups {
+                        0 => 70,
+                        1 => 30,
+                        _ => 0,
+                    }
+                };
+                base - 15 * have + thin
             }
             Kind::Pokemon { stage } => {
                 let from = info.evolves_from.as_deref().unwrap_or("");
@@ -261,7 +278,9 @@ impl Goldfish {
                     }
                     (_, "Rare Candy") => 88,
                     (_, "Ultra Ball") => {
-                        if obs.hand().len() >= 5 {
+                        if obs.hand().len() >= 5
+                            || (obs.hand().len() >= 3 && Self::missing_evolution(obs))
+                        {
                             60
                         } else {
                             return None;
@@ -323,6 +342,20 @@ impl Goldfish {
                 10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
             }
             Action::EndTurn => 1,
+        })
+    }
+
+    /// A Pokémon in play could evolve into a card in your deck list that
+    /// isn't in your hand (the Stage 1 a lone Applin or Chikorita needs).
+    fn missing_evolution(obs: &Observation) -> bool {
+        let cat = obs.catalog();
+        let in_play = Self::names_in_play(obs);
+        obs.my_decklist().iter().any(|&i| {
+            let d = cat.get(i);
+            d.evolves_from
+                .as_deref()
+                .is_some_and(|f| in_play.contains(&f))
+                && !obs.hand().iter().any(|&h| obs.info(h).name == d.name)
         })
     }
 
