@@ -127,6 +127,34 @@ impl Board {
         self.opponent.bench.push(s);
         self
     }
+    /// Put the opponent's Active Pokémon in play.
+    pub fn opponent_active(mut self, id: &str, energy: &[&str]) -> Self {
+        self.opponent.active = Some(self.slot_for(1, id, energy));
+        self
+    }
+    /// Put damage on the opponent's Active Pokémon.
+    pub fn opponent_damage(mut self, amount: u16) -> Self {
+        self.opponent
+            .active
+            .as_mut()
+            .expect("opponent Active")
+            .damage = amount;
+        self
+    }
+    /// Attach a Tool to the opponent's Active Pokémon.
+    pub fn opponent_tool(mut self, id: &str) -> Self {
+        let c = self.inst_for(1, id);
+        self.opponent.active.as_mut().expect("opponent Active").tool = Some(c);
+        self
+    }
+    /// Give the opponent `n` cards in deck, so their next turn can start.
+    pub fn opponent_deck(mut self, n: usize) -> Self {
+        for _ in 0..n {
+            let c = self.inst_for(1, "swsh12pt5-152");
+            self.opponent.deck.push(c);
+        }
+        self
+    }
     /// Give the opponent `n` Prize cards.
     pub fn opponent_prizes(mut self, n: usize) -> Self {
         for _ in 0..n {

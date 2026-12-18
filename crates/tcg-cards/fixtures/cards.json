@@ -36,7 +36,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "10"
+"number": "10",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me1-104",
@@ -78,7 +85,14 @@
 ],
 "regulationMark": "I",
 "setId": "me1",
-"number": "104"
+"number": "104",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me1-114",
@@ -201,7 +215,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "12"
+"number": "12",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me1-123",
@@ -399,7 +420,19 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "54"
+"number": "54",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me1-55",
@@ -435,7 +468,19 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "55"
+"number": "55",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me1-56",
@@ -471,7 +516,19 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "56"
+"number": "56",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me1-88",
@@ -512,7 +569,19 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "88"
+"number": "88",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me1-9",
@@ -543,7 +612,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me1",
-"number": "9"
+"number": "9",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2-123",
@@ -594,7 +670,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2",
-"number": "14"
+"number": "14",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2-83",
@@ -634,7 +717,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2",
-"number": "83"
+"number": "83",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2-84",
@@ -678,7 +768,14 @@
 ],
 "regulationMark": "I",
 "setId": "me2",
-"number": "84"
+"number": "84",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2-85",
@@ -813,7 +910,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "136"
+"number": "136",
+"weaknesses": [
+{
+"type": "Grass",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-137",
@@ -853,7 +957,14 @@
 ],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "137"
+"number": "137",
+"weaknesses": [
+{
+"type": "Grass",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-142",
@@ -894,7 +1005,14 @@
 ],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "142"
+"number": "142",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-154",
@@ -937,7 +1055,9 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "154"
+"number": "154",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "me2pt5-155",
@@ -981,7 +1101,9 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "155"
+"number": "155",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "me2pt5-158",
@@ -1021,7 +1143,9 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "158"
+"number": "158",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "me2pt5-159",
@@ -1058,7 +1182,9 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "159"
+"number": "159",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "me2pt5-16",
@@ -1086,7 +1212,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "16"
+"number": "16",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-160",
@@ -1131,7 +1264,9 @@
 ],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "160"
+"number": "160",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "me2pt5-181",
@@ -1335,7 +1470,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "250"
+"number": "250",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me2pt5-264",
@@ -1396,7 +1543,14 @@
 ],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "280"
+"number": "280",
+"weaknesses": [
+{
+"type": "Metal",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-39",
@@ -1433,7 +1587,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "39"
+"number": "39",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-62",
@@ -1463,7 +1624,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "62"
+"number": "62",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-76",
@@ -1503,7 +1671,14 @@
 ],
 "regulationMark": "I",
 "setId": "me2pt5",
-"number": "76"
+"number": "76",
+"weaknesses": [
+{
+"type": "Metal",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-8",
@@ -1543,7 +1718,14 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me2pt5",
-"number": "8"
+"number": "8",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me2pt5-99",
@@ -1580,7 +1762,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "me2pt5",
-"number": "99"
+"number": "99",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me3-113",
@@ -1638,7 +1832,19 @@
 ],
 "regulationMark": "J",
 "setId": "me3",
-"number": "55"
+"number": "55",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me3-62",
@@ -1679,7 +1885,14 @@
 ],
 "regulationMark": "J",
 "setId": "me3",
-"number": "62"
+"number": "62",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me3-71",
@@ -1907,7 +2120,19 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me4",
-"number": "61"
+"number": "61",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "me4-80",
@@ -1983,7 +2208,19 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "33"
+"number": "33",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me5-34",
@@ -2019,7 +2256,19 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "34"
+"number": "34",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me5-35",
@@ -2049,7 +2298,19 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "35"
+"number": "35",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me5-39",
@@ -2079,7 +2340,19 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "39"
+"number": "39",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "me5-46",
@@ -2120,7 +2393,14 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "46"
+"number": "46",
+"weaknesses": [
+{
+"type": "Grass",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me5-5",
@@ -2156,7 +2436,14 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "5"
+"number": "5",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me5-6",
@@ -2192,7 +2479,14 @@
 "rules": [],
 "regulationMark": "J",
 "setId": "me5",
-"number": "6"
+"number": "6",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "me5-65",
@@ -2238,7 +2532,19 @@
 ],
 "regulationMark": "J",
 "setId": "me5",
-"number": "65"
+"number": "65",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "me5-77",
@@ -2317,7 +2623,19 @@
 ],
 "regulationMark": "J",
 "setId": "me55",
-"number": "66"
+"number": "66",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "rsv10pt5-171",
@@ -2439,7 +2757,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "10"
+"number": "10",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv10-11",
@@ -2469,7 +2794,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "11"
+"number": "11",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv10-12",
@@ -2507,7 +2839,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "12"
+"number": "12",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv10-164",
@@ -2588,7 +2927,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "40"
+"number": "40",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv10-41",
@@ -2628,7 +2974,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "41"
+"number": "41",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv10-78",
@@ -2669,7 +3022,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv10",
-"number": "78"
+"number": "78",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv2-172",
@@ -2731,7 +3091,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "113"
+"number": "113",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv5-114",
@@ -2769,7 +3141,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "114"
+"number": "114",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv5-123",
@@ -2813,7 +3197,9 @@
 ],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "123"
+"number": "123",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "sv5-128",
@@ -2853,7 +3239,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "128"
+"number": "128",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-129",
@@ -2891,7 +3284,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "129"
+"number": "129",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-142",
@@ -3050,7 +3450,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "23"
+"number": "23",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-24",
@@ -3086,7 +3493,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "24"
+"number": "24",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-25",
@@ -3128,7 +3542,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "25"
+"number": "25",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-78",
@@ -3167,7 +3588,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "78"
+"number": "78",
+"weaknesses": [
+{
+"type": "Metal",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv5-81",
@@ -3209,7 +3637,19 @@
 ],
 "regulationMark": "H",
 "setId": "sv5",
-"number": "81"
+"number": "81",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv6-126",
@@ -3249,7 +3689,9 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "126"
+"number": "126",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "sv6-14",
@@ -3289,7 +3731,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "14"
+"number": "14",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-141",
@@ -3332,7 +3781,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "141"
+"number": "141",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-143",
@@ -3411,7 +3867,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "15"
+"number": "15",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-150",
@@ -3639,7 +4102,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "17"
+"number": "17",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-18",
@@ -3675,7 +4145,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "18"
+"number": "18",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-25",
@@ -3719,7 +4196,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "25"
+"number": "25",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-39",
@@ -3759,7 +4243,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "39"
+"number": "39",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-44",
@@ -3796,7 +4287,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "44"
+"number": "44",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-64",
@@ -3843,7 +4341,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "64"
+"number": "64",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6-93",
@@ -3884,7 +4389,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6",
-"number": "93"
+"number": "93",
+"weaknesses": [
+{
+"type": "Metal",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6pt5-39",
@@ -3924,7 +4436,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv6pt5",
-"number": "39"
+"number": "39",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6pt5-40",
@@ -3962,7 +4481,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6pt5",
-"number": "40"
+"number": "40",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv6pt5-47",
@@ -4002,7 +4533,9 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6pt5",
-"number": "47"
+"number": "47",
+"weaknesses": [],
+"resistances": []
 },
 {
 "id": "sv6pt5-54",
@@ -4056,7 +4589,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6pt5",
-"number": "6"
+"number": "6",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv6pt5-61",
@@ -4135,7 +4675,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv6pt5",
-"number": "72"
+"number": "72",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv7-131",
@@ -4238,7 +4790,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv7",
-"number": "14"
+"number": "14",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv7-57",
@@ -4278,7 +4837,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv7",
-"number": "57"
+"number": "57",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv7-58",
@@ -4320,7 +4891,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv7",
-"number": "58"
+"number": "58",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv8-170",
@@ -4424,7 +5007,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8",
-"number": "56"
+"number": "56",
+"weaknesses": [
+{
+"type": "Metal",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv8-76",
@@ -4465,7 +5055,19 @@
 ],
 "regulationMark": "H",
 "setId": "sv8",
-"number": "76"
+"number": "76",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv8pt5-21",
@@ -4501,7 +5103,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "21"
+"number": "21",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv8pt5-35",
@@ -4541,7 +5150,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "35"
+"number": "35",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv8pt5-36",
@@ -4578,7 +5199,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "36"
+"number": "36",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv8pt5-37",
@@ -4616,7 +5249,19 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "37"
+"number": "37",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
 },
 {
 "id": "sv8pt5-79",
@@ -4656,7 +5301,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "79"
+"number": "79",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv8pt5-80",
@@ -4694,7 +5346,14 @@
 "rules": [],
 "regulationMark": "H",
 "setId": "sv8pt5",
-"number": "80"
+"number": "80",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv9-120",
@@ -4734,7 +5393,14 @@
 "rules": [],
 "regulationMark": "I",
 "setId": "sv9",
-"number": "120"
+"number": "120",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv9-121",
@@ -4778,7 +5444,14 @@
 ],
 "regulationMark": "I",
 "setId": "sv9",
-"number": "121"
+"number": "121",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "sv9-143",
@@ -4922,7 +5595,14 @@
 ],
 "regulationMark": "H",
 "setId": "sv9",
-"number": "24"
+"number": "24",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
 },
 {
 "id": "swsh12pt5-152",
@@ -5107,7 +5787,19 @@
 ],
 "regulationMark": "I",
 "setId": "zsv10pt5",
-"number": "67"
+"number": "67",
+"weaknesses": [
+{
+"type": "Fire",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Grass",
+"value": "-30"
+}
+]
 },
 {
 "id": "zsv10pt5-84",
