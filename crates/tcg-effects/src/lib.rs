@@ -62,6 +62,12 @@ pub enum Continuous {
     RetreatCost { amount: i8 },
     /// "This Pokémon can use the attacks of any of your Benched Pokémon."
     UseBenchedAttacks,
+    /// Stadium (Battle Cage): damage counters from effects of the opponent's
+    /// attacks and Abilities can't be placed on Benched Pokémon.
+    PreventBenchCounters,
+    /// Shaymin's Flower Curtain: prevent attack damage from the opponent's
+    /// Pokémon to your Benched Pokémon that don't have a Rule Box.
+    ProtectBenchedWithoutRuleBox,
     /// Not yet implemented.
     Todo {
         note: String,
@@ -299,6 +305,29 @@ pub enum Step {
         up_to: bool,
         to: Target,
     },
+    /// Put `n` damage counters on the opponent's Pokémon. Counters are not
+    /// damage: Weakness, Resistance and damage prevention don't apply.
+    PlaceCounters {
+        n: u8,
+        on: CounterTarget,
+    },
+    /// "This attack does `amount` damage to `count` of your opponent's
+    /// Pokémon" (Benched only if `benched`). Weakness and Resistance apply
+    /// only to the Active Pokémon.
+    DamageOpponentPokemon {
+        amount: u16,
+        #[serde(default = "one")]
+        count: u8,
+        #[serde(default)]
+        benched: bool,
+        #[serde(default)]
+        filter: Filter,
+    },
+    /// Move up to `max` damage counters from 1 of your Pokémon to 1 of your
+    /// opponent's Pokémon.
+    MoveCounters {
+        max: u8,
+    },
     /// `who`'s Active Pokémon is now affected by a Special Condition.
     Inflict {
         condition: SpecialCondition,
@@ -508,6 +537,19 @@ pub enum Who {
     Each,
 }
 
+/// Where `place_counters` puts damage counters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CounterTarget {
+    /// "on your opponent's Active Pokémon"
+    OpponentActive,
+    /// "on 1 of your opponent's Pokémon"
+    OpponentPokemon,
+    /// "on your opponent's Benched Pokémon in any way you like": one choice
+    /// per counter.
+    OpponentBenched,
+}
+
 /// Special Conditions (rulebook p.15). They only affect an Active Pokémon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -614,6 +656,12 @@ pub enum Cond {
         at_least: u8,
     },
     StadiumInPlay,
+    /// The Pokémon using this has Energy attached that provides this type.
+    ThisHasEnergyType {
+        energy_type: EnergyType,
+    },
+    /// Any of your Pokémon were Knocked Out during your opponent's last turn.
+    KnockedOutLastTurn,
     Not(Box<Cond>),
 }
 

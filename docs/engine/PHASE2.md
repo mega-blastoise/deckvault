@@ -32,7 +32,7 @@ New events: `Damaged`, `KnockedOut`, `TookPrizes`. Goldfish games are
 unchanged, because the goldfish opponent has no Pokémon to hit.
 
 Not yet in this slice: effects on the Defending Pokémon (step 5), damage
-to Benched Pokémon, and damage counters placed by effects.
+to Benched Pokémon, and damage counters placed by effects (see slice 3).
 
 ## Slice 2: Special Conditions and Pokémon Checkup
 
@@ -60,3 +60,39 @@ Pokémon Center Lady.
 Not yet: effects that make Pokémon immune to Special Conditions (Festival
 Grounds), Pecharunt ex's Subjugating Chains, and Abilities that act during
 Checkup.
+
+## Slice 3: damage counters, Bench damage and their protections
+
+- **Order of an attack** (rulebook p.20, F): effects before damage, then
+  damage, then all other effects. Steps that compute damage (`add_damage`,
+  `set_damage`, `damage_per`, conditionals) come first in a definition, and
+  the first other step places the damage. Phantom Dive's 200 lands before
+  its counters.
+- **Damage counters from effects** (`place_counters`) are not damage:
+  Weakness, Resistance and damage prevention don't apply. Targets: the
+  opponent's Active Pokémon, 1 of their Pokémon, or their Benched Pokémon
+  "in any way you like", with one choice per counter.
+- **Attack damage to chosen Pokémon** (`damage_opponent_pokemon`): Weakness
+  and Resistance apply only if the Active is chosen.
+- **Moving counters** (`move_counters`): choose your Pokémon, how many (up
+  to the maximum and to what it has), then the opponent's Pokémon.
+- **Battle Cage** keeps the opponent's counters from attack and Ability
+  effects off Benched Pokémon. Attack damage still lands. Moved counters
+  still leave your Pokémon and vanish instead of landing (Rules Team,
+  2026-01-22, via the Pokémon Rulings Compendium).
+- **Flower Curtain** (Shaymin) prevents attack damage from the opponent's
+  Pokémon to its owner's Benched Pokémon without a Rule Box. It does not
+  stop damage counters.
+- **Tera Pokémon** take no attack damage while on the Bench.
+- Knock Outs are checked after every Ability and Trainer effect as well as
+  after attacks, so counters placed by an Ability give Prize cards at once.
+
+Conditions: `this_has_energy_type` (Energy that provides every type, such
+as Prism Energy on a Basic Pokémon, counts) and `knocked_out_last_turn`.
+
+Cards: Dragapult ex, Fezandipiti ex (new); Munkidori's Adrena-Brain,
+Shaymin's Flower Curtain and Battle Cage (no longer placeholders).
+
+Not yet: effects on the Defending Pokémon (step 5: Crustle, Genesect ex's
+Protect Charge), Ability-blocking (Psyduck's Damp), and counters on your
+own Pokémon from effects (Risky Ruins).

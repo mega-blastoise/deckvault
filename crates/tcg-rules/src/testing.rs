@@ -285,6 +285,18 @@ pub fn inflict(g: &mut Game, p: u8, cond: &str) {
     }
 }
 
+/// Record that one of player `p`'s Pokémon was Knocked Out last turn.
+pub fn knocked_out_last_turn(g: &mut Game, p: u8) {
+    let turn = g.turn - 1;
+    g.log.push(crate::state::Event::KnockedOut {
+        player: p,
+        slot: 0,
+        card: 0,
+        turn,
+    });
+    g.refresh_main();
+}
+
 /// The pending decision's prompt.
 pub fn prompt(g: &Game) -> Option<Prompt> {
     g.decision().map(|d| d.prompt)
@@ -375,6 +387,17 @@ pub fn offered(g: &Game) -> Vec<String> {
 }
 
 /// Answer a slot choice with the Pokémon named `name`.
+/// Choose the opponent's Pokémon named `name` (the first, if several).
+pub fn choose_opponent_slot(g: &mut Game, name: &str) {
+    let d = g.decision().expect("a decision").clone();
+    let i = d
+        .options
+        .iter()
+        .position(|o| matches!(o, Opt::Slot(s) if g.players[1].slot(*s).is_some_and(|s| g.info(s.top()).name == name)))
+        .unwrap_or_else(|| panic!("opponent's {name} is not a slot option"));
+    g.answer(&[i]).unwrap();
+}
+
 pub fn choose_slot(g: &mut Game, name: &str) {
     let d = g.decision().expect("a decision").clone();
     let i = d

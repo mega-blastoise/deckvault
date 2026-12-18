@@ -14,8 +14,8 @@ use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use std::sync::Arc;
 use tcg_effects::{
-    Amount, Cond, Continuous, Count, Dest, Distinct, EnergyType, Filter, Max, Needs, Provides,
-    Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind, Trigger, Who, Zone,
+    Amount, Cond, Continuous, Count, CounterTarget, Dest, Distinct, EnergyType, Filter, Max, Needs,
+    Provides, Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind, Trigger, Who, Zone,
 };
 
 // ───────────────────────────── decisions ─────────────────────────────
@@ -60,6 +60,14 @@ pub enum Prompt {
     SwitchTarget,
     HealTarget,
     EvolveTarget,
+    /// Where to put damage counters (one Pokémon, or the next counter).
+    CounterTarget,
+    /// Which of the opponent's Pokémon an attack damages.
+    DamageTarget,
+    /// Which of your Pokémon to move damage counters from.
+    CounterSource,
+    /// How many damage counters to move (`Opt::Mode(n)`).
+    CounterCount,
     Mode,
     UseTriggered,
     RetreatEnergy,
@@ -156,6 +164,8 @@ struct Ctx {
     last_moved: usize,
     attach_target: Option<SlotId>,
     damage: u16,
+    /// The attack's damage to the Defending Pokémon has been placed.
+    damage_done: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -163,6 +173,10 @@ struct StepState {
     stage: u8,
     cards: Vec<Inst>,
     picked: Vec<Inst>,
+    /// A Pokémon chosen in an earlier stage.
+    slot: Option<SlotId>,
+    /// A number chosen in an earlier stage.
+    n: u8,
 }
 
 #[derive(Debug, Clone)]
@@ -359,6 +373,19 @@ impl Game {
         };
         g.advance();
         g
+    }
+
+    /// Recompute a pending main-phase decision after a test changed the
+    /// state directly.
+    pub(crate) fn refresh_main(&mut self) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|(d, _)| d.prompt == Prompt::Main)
+        {
+            self.pending = None;
+            self.advance();
+        }
     }
 
     /// Replace the random number generator's seed (tests and fuzzing).
@@ -832,6 +859,10 @@ impl Game {
                 who: Who::You,
                 may: false,
             }) => !self.players[p as usize].bench.is_empty(),
+            Some(Step::MoveCounters { .. }) => {
+                self.players[p as usize].slots().any(|s| s.damage > 0)
+                    && self.players[1 - p as usize].active.is_some()
+            }
             Some(Step::Heal { filter, .. }) => self.players[p as usize]
                 .slots()
                 .any(|s| self.cat.matches(self.idx(s.top()), filter)),
@@ -1514,6 +1545,9 @@ impl Game {
 
     fn finish(&mut self, done: Done, ctx: Ctx) {
         let p = ctx.player as usize;
+        // An Ability or Trainer can place damage counters; attacks check
+        // their own Knock Outs before the turn ends.
+        let attack = matches!(done, Done::Attack { .. });
         // Anything still held goes to the discard pile.
         for c in ctx.selection {
             self.players[p].limbo.retain(|&x| x != c);
@@ -1542,12 +1576,17 @@ impl Game {
                     damage: ctx.damage,
                     turn: self.turn,
                 });
-                self.damage_defender(ctx.player, slot, ctx.damage);
+                if !ctx.damage_done {
+                    self.damage_defender(ctx.player, slot, ctx.damage);
+                }
                 self.check_knockouts();
                 if self.outcome.is_none() {
                     self.end_turn_pending = true;
                 }
             }
+        }
+        if !attack && self.outcome.is_none() {
+            self.check_knockouts();
         }
     }
 
@@ -1556,41 +1595,103 @@ impl Game {
     /// Put an attack's damage on the opponent's Active Pokémon: apply
     /// Weakness (×2), then Resistance, and place nothing if 0 or less.
     /// `damage` already includes the attacker's own modifiers (steps 1–2).
+    /// Place attack context `c`'s damage on the Defending Pokémon, once.
+    fn place_attack_damage(&mut self, c: usize) {
+        self.ctxs[c].damage_done = true;
+        let ctx = &self.ctxs[c];
+        let (p, attacker, damage) = (ctx.player, ctx.this.unwrap_or_default(), ctx.damage);
+        self.damage_defender(p, attacker, damage);
+    }
+
     fn damage_defender(&mut self, p: u8, attacker: SlotId, damage: u16) {
+        if let Some(def) = &self.players[1 - p as usize].active {
+            let target = def.id;
+            self.attack_damage(p, attacker, target, damage);
+        }
+    }
+
+    /// Attack damage from player `p`'s Pokémon `attacker` to the opponent's
+    /// Pokémon `target`. Weakness and Resistance apply only to the Active
+    /// Pokémon; Benched Pokémon may be protected (Tera, Flower Curtain).
+    fn attack_damage(&mut self, p: u8, attacker: SlotId, target: SlotId, damage: u16) {
         if damage == 0 {
             return;
         }
         let o = 1 - p as usize;
-        let Some(def) = &self.players[o].active else {
+        let active = self.players[o]
+            .active
+            .as_ref()
+            .is_some_and(|a| a.id == target);
+        let Some(def) = self.players[o].slots().find(|s| s.id == target) else {
             return;
         };
-        let atype = self.players[p as usize]
-            .slots()
-            .find(|s| s.id == attacker)
-            .and_then(|s| self.info(s.top()).ptype);
         let dinfo = self.info(def.top());
         let mut d = i32::from(damage);
-        if atype.is_some() && dinfo.weakness == atype {
-            d *= 2;
-        }
-        if let Some((t, amount)) = dinfo.resistance {
-            if Some(t) == atype {
-                d -= i32::from(amount);
+        if active {
+            let atype = self.players[p as usize]
+                .slots()
+                .find(|s| s.id == attacker)
+                .and_then(|s| self.info(s.top()).ptype);
+            if atype.is_some() && dinfo.weakness == atype {
+                d *= 2;
+            }
+            if let Some((t, amount)) = dinfo.resistance {
+                if Some(t) == atype {
+                    d -= i32::from(amount);
+                }
+            }
+        } else {
+            let curtain = !dinfo.rule_box
+                && self.players[o].slots().any(|s| {
+                    self.has_continuous(s, |c| {
+                        matches!(c, Continuous::ProtectBenchedWithoutRuleBox)
+                    })
+                });
+            if dinfo.tera || curtain {
+                return;
             }
         }
         // Step 5, effects on the Defending Pokémon: none implemented yet.
         if d <= 0 {
             return;
         }
-        let def = self.players[o].active.as_mut().unwrap();
-        def.damage += d as u16;
-        let slot = def.id;
-        self.log.push(Event::Damaged {
-            player: o as u8,
-            slot,
-            amount: d as u16,
-            turn: self.turn,
-        });
+        self.place_damage(o as u8, target, d as u16);
+    }
+
+    /// Whether Battle Cage stops damage counters from the opponent's
+    /// effects landing on player `q`'s Pokémon `id`.
+    fn counters_blocked(&self, q: u8, id: SlotId) -> bool {
+        self.battle_cage() && self.players[q as usize].bench.iter().any(|s| s.id == id)
+    }
+
+    /// A Stadium that keeps the opponent's damage counters off Benched
+    /// Pokémon is in play.
+    fn battle_cage(&self) -> bool {
+        self.stadium.is_some_and(|st| {
+            self.info(st).def.as_ref().is_some_and(|d| {
+                d.continuous
+                    .iter()
+                    .any(|c| matches!(c, Continuous::PreventBenchCounters))
+            })
+        })
+    }
+
+    /// Put damage counters from player `p`'s effect on the opponent's Pokémon.
+    fn opponent_counters(&mut self, p: u8, id: SlotId, amount: u16) {
+        let o = 1 - p;
+        if !self.counters_blocked(o, id) {
+            self.place_damage(o, id, amount);
+        }
+    }
+
+    fn opponent_slots(&self, p: u8, benched_only: bool) -> Vec<SlotId> {
+        let o = &self.players[1 - p as usize];
+        o.active
+            .iter()
+            .filter(|_| !benched_only)
+            .chain(o.bench.iter())
+            .map(|s| s.id)
+            .collect()
     }
 
     /// Knock Out every Pokémon whose damage reaches its HP, give Prize cards,
@@ -1849,6 +1950,18 @@ impl Game {
                     >= *at_least as usize
             }
             Cond::StadiumInPlay => self.stadium.is_some(),
+            Cond::ThisHasEnergyType { energy_type } => ctx
+                .this
+                .and_then(|id| self.players[p].slot(id))
+                .is_some_and(|s| {
+                    self.provided(s)
+                        .iter()
+                        .any(|&v| v == Prov::Type(*energy_type) || v == Prov::Any)
+                }),
+            Cond::KnockedOutLastTurn => self.log.iter().rev().any(|e| {
+                matches!(e, Event::KnockedOut { player, turn, .. }
+                    if *player as usize == p && *turn + 1 == self.turn)
+            }),
             Cond::Not(c) => !self.eval(ctx, c),
         }
     }
@@ -1935,6 +2048,19 @@ impl Game {
 
     /// Start a step. Returns `Next` when it completed without a choice.
     fn begin(&mut self, step: &Step, c: usize) -> Flow {
+        // Rulebook p.20 (F): effects before damage, then damage, then all
+        // other effects. Steps that compute damage come first in a
+        // definition; the first other step places the damage.
+        let modifier = matches!(
+            step,
+            Step::AddDamage { .. }
+                | Step::SetDamage { .. }
+                | Step::DamagePer { .. }
+                | Step::If { .. }
+        );
+        if !modifier && self.ctxs[c].is_attack && !self.ctxs[c].damage_done {
+            self.place_attack_damage(c);
+        }
         let ctx = self.ctxs[c].clone();
         let p = ctx.player;
         match step {
@@ -2255,6 +2381,76 @@ impl Game {
                 }
                 Flow::Next
             }
+            Step::PlaceCounters { n, on } => {
+                let amount = u16::from(*n) * 10;
+                let slots = match on {
+                    CounterTarget::OpponentActive => self.players[1 - p as usize]
+                        .active
+                        .iter()
+                        .map(|s| s.id)
+                        .collect(),
+                    CounterTarget::OpponentPokemon => self.opponent_slots(p, false),
+                    // Every target is Benched: nothing to choose under Battle Cage.
+                    CounterTarget::OpponentBenched if self.battle_cage() => Vec::new(),
+                    CounterTarget::OpponentBenched => self.opponent_slots(p, true),
+                };
+                match (on, slots.len()) {
+                    (_, 0) => Flow::Next,
+                    (CounterTarget::OpponentActive, _) | (_, 1) => {
+                        self.opponent_counters(p, slots[0], amount);
+                        Flow::Next
+                    }
+                    _ => self.ask_slot(c, Prompt::CounterTarget, &slots, StepState::default()),
+                }
+            }
+            Step::DamageOpponentPokemon {
+                amount,
+                count,
+                benched,
+                filter,
+            } => {
+                let slots: Vec<SlotId> = self
+                    .opponent_slots(p, *benched)
+                    .into_iter()
+                    .filter(|&id| {
+                        let s = self.players[1 - p as usize]
+                            .slots()
+                            .find(|s| s.id == id)
+                            .unwrap();
+                        self.cat.matches(self.idx(s.top()), filter)
+                    })
+                    .collect();
+                let attacker = ctx.this.unwrap_or_default();
+                if slots.len() <= usize::from(*count) {
+                    for id in slots {
+                        self.attack_damage(p, attacker, id, *amount);
+                    }
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    Decision {
+                        actor: p,
+                        prompt: Prompt::DamageTarget,
+                        options: slots.iter().map(|&s| Opt::Slot(s)).collect(),
+                        min: usize::from(*count),
+                        max: usize::from(*count),
+                        constraint: Constraint::None,
+                        source: ctx.source,
+                    },
+                    StepState::default(),
+                )
+            }
+            Step::MoveCounters { .. } => {
+                let from: Vec<SlotId> = self.players[p as usize]
+                    .slots()
+                    .filter(|s| s.damage > 0)
+                    .map(|s| s.id)
+                    .collect();
+                if from.is_empty() || self.opponent_slots(p, false).is_empty() {
+                    return Flow::Next;
+                }
+                self.ask_slot(c, Prompt::CounterSource, &from, StepState::default())
+            }
             Step::Inflict { condition, who } => {
                 for q in self.who_of(p, *who) {
                     let turn = self.turn;
@@ -2438,6 +2634,79 @@ impl Game {
                 self.heal(c, step, slot);
                 Flow::Next
             }
+            Step::PlaceCounters { n, on } => {
+                let Opt::Slot(slot) = chosen[0] else {
+                    unreachable!()
+                };
+                if *on != CounterTarget::OpponentBenched {
+                    self.opponent_counters(p, slot, u16::from(*n) * 10);
+                    return Flow::Next;
+                }
+                // One counter per choice, "in any way you like".
+                self.opponent_counters(p, slot, 10);
+                st.stage += 1;
+                if st.stage >= *n {
+                    return Flow::Next;
+                }
+                let slots = self.opponent_slots(p, true);
+                self.ask_slot(c, Prompt::CounterTarget, &slots, st)
+            }
+            Step::DamageOpponentPokemon { amount, .. } => {
+                let attacker = self.ctxs[c].this.unwrap_or_default();
+                for o in chosen {
+                    if let Opt::Slot(id) = o {
+                        self.attack_damage(p, attacker, id, *amount);
+                    }
+                }
+                Flow::Next
+            }
+            Step::MoveCounters { max } => match st.stage {
+                0 => {
+                    let Opt::Slot(from) = chosen[0] else {
+                        unreachable!()
+                    };
+                    let have = self.players[p as usize]
+                        .slot(from)
+                        .map_or(0, |s| s.damage / 10);
+                    let k = u16::from(*max).min(have) as u8;
+                    st.slot = Some(from);
+                    st.stage = 1;
+                    Flow::Ask(
+                        Decision {
+                            actor: p,
+                            prompt: Prompt::CounterCount,
+                            options: (1..=k).map(Opt::Mode).collect(),
+                            min: 1,
+                            max: 1,
+                            constraint: Constraint::None,
+                            source: self.ctxs[c].source,
+                        },
+                        st,
+                    )
+                }
+                1 => {
+                    let Opt::Mode(k) = chosen[0] else {
+                        unreachable!()
+                    };
+                    st.n = k;
+                    st.stage = 2;
+                    let to = self.opponent_slots(p, false);
+                    self.ask_slot(c, Prompt::CounterTarget, &to, st)
+                }
+                _ => {
+                    let Opt::Slot(to) = chosen[0] else {
+                        unreachable!()
+                    };
+                    let amount = u16::from(st.n) * 10;
+                    if let Some(s) = self.players[p as usize].slot_mut(st.slot.unwrap()) {
+                        s.damage = s.damage.saturating_sub(amount);
+                    }
+                    // Under Battle Cage the counters still leave, and vanish
+                    // (Rules Team, 2026-01-22).
+                    self.opponent_counters(p, to, amount);
+                    Flow::Next
+                }
+            },
             Step::EvolveFromHand { .. } => {
                 let Opt::Action(Action::Evolve(card, slot)) = chosen[0] else {
                     unreachable!()

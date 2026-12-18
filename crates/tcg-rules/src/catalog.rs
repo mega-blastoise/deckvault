@@ -108,6 +108,8 @@ pub struct CardInfo {
     pub ex: bool,
     /// Mega Evolution Pokémon.
     pub mega: bool,
+    /// Tera Pokémon: no attack damage while on the Bench.
+    pub tera: bool,
     /// Prize cards the opponent takes when this Pokémon is Knocked Out.
     pub prize_value: u8,
     /// Weakness (×2) to this type.
@@ -316,6 +318,7 @@ impl Catalog {
             rule_box: r.supertype == "Pokémon" && r.rules.as_ref().is_some_and(|x| !x.is_empty()),
             ex: has("ex"),
             mega: has("MEGA"),
+            tera: has("Tera"),
             // Rulebook: Mega Evolution Pokémon ex, VMAX, TAG TEAM and V-UNION
             // give up 3; ex, EX, GX, V and VSTAR give up 2.
             prize_value: if (has("MEGA") && has("ex"))

@@ -1,0 +1,8 @@
+name = "Dragapult ex"
+text = '''
+Attack Jet Headbutt [Colorless] 70:
+Attack Phantom Dive [Fire,Psychic] 200: Put 6 damage counters on your opponent's Benched Pokémon in any way you like.'''
+
+[[attacks]]
+name = "Phantom Dive"
+steps = [{ place_counters = { n = 6, on = "opponent_benched" } }]

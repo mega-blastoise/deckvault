@@ -449,6 +449,25 @@ impl Player for Goldfish {
                 (0..d.min.max(1)).collect()
             }
             Prompt::UseTriggered => vec![0],
+            Prompt::CounterTarget | Prompt::DamageTarget => {
+                // The opponent's Pokémon closest to being Knocked Out.
+                let opp = 1 - obs.me;
+                let mut v: Vec<(i32, usize)> = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs
+                            .slot(opp, *id)
+                            .map(|s| (obs.max_hp(s) as i32 - s.damage as i32, i)),
+                        _ => None,
+                    })
+                    .collect();
+                v.sort();
+                v.iter().take(d.min.max(1)).map(|x| x.1).collect()
+            }
+            Prompt::CounterSource => Self::best_slot(obs, d, |s| s.damage as i32),
+            Prompt::CounterCount => vec![d.options.len() - 1],
         }
     }
 }
