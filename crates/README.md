@@ -16,6 +16,10 @@ cargo run --release --manifest-path crates/Cargo.toml --bin goldfish -- \
   --deck crates/tcg-cards/fixtures/decks/dragapult-ex.txt --goal "in_play:Dragapult ex"
 ```
 
+Add `--plan <file>` to play by a deck plan, and `--trace N` to see every
+decision of one game. The plan format is in
+[docs/engine/PHASE1.md](../docs/engine/PHASE1.md).
+
 ## Adding a card
 
 1. Print its skeleton: `cargo run --manifest-path crates/Cargo.toml --bin card-skeleton -- <tcg-data id>`.

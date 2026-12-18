@@ -2268,6 +2268,10 @@ impl<'a> Observation<'a> {
     pub fn idx(&self, c: Inst) -> CardIdx {
         self.g.idx(c)
     }
+    /// The Stadium in play, if any.
+    pub fn stadium(&self) -> Option<Inst> {
+        self.g.stadium
+    }
     pub fn catalog(&self) -> &'a Catalog {
         &self.g.cat
     }
@@ -2378,7 +2382,9 @@ impl<'a> Observation<'a> {
                 Step::AddDamage { amount, cond } => {
                     let ok = match cond {
                         None => true,
-                        Some(Cond::ThisMovedToActiveThisTurn) => assume_moved_to_active,
+                        Some(k @ Cond::ThisMovedToActiveThisTurn) => {
+                            assume_moved_to_active || self.g.eval(&ctx, k)
+                        }
                         Some(k) => self.g.eval(&ctx, k),
                     };
                     if ok {

@@ -10,3 +10,5 @@ license.workspace = true
 tcg-rules.workspace = true
 tcg-effects.workspace = true
 tcg-cards.workspace = true
+serde.workspace = true
+toml.workspace = true

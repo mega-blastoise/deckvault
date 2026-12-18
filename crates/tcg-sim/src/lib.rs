@@ -1,6 +1,9 @@
 //! Simulation runners (DESIGN.md §4.5–4.6): players, goldfish setup
 //! simulation, and coverage.
 
+mod scripted;
+pub use scripted::{Plan, Scripted};
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use tcg_effects::{Stage, TrainerKind, Trigger};
@@ -262,13 +265,12 @@ impl Goldfish {
             }
             Action::Attack(n) => {
                 let s = active?;
-                let info = obs.info(s.top());
-                let atk = info.attacks.get(n as usize)?;
-                // Prefer the attack with the most damage; avoid attacks whose text isn't implemented.
-                if info.coverage == Coverage::Partial {
+                // Prefer the attack with the most damage now, with its
+                // conditional bonuses; avoid attacks whose text isn't implemented.
+                if obs.info(s.top()).coverage == Coverage::Partial {
                     return None;
                 }
-                10 + (obs.best_damage(s, false).min(atk.base.max(1)) / 10) as i32
+                10 + (obs.attack_damage(s, s.top(), n as usize, false)? / 10) as i32
             }
             Action::CopiedAttack(from, n) => {
                 let s = active?;
@@ -315,7 +317,14 @@ impl Goldfish {
                 }
             )
         });
-        if play.steps.iter().all(opponent_only) && !continuous_matters {
+        // A Stadium also matters if one of your attacks needs a Stadium in play.
+        let enables_attack = obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
+            && obs.stadium().is_none()
+            && obs
+                .my_decklist()
+                .iter()
+                .any(|&i| obs.catalog().get(i).def.as_ref().is_some_and(needs_stadium));
+        if play.steps.iter().all(opponent_only) && !continuous_matters && !enables_attack {
             return false;
         }
         if let Some(Step::Heal { filter, .. }) = play.steps.first() {
@@ -330,20 +339,22 @@ impl Goldfish {
     }
 
     fn top_k(obs: &Observation, d: &Decision, k: usize, best: bool) -> Vec<usize> {
+        Self::top_k_by(obs, d, k, best, &|c| Self::want(obs, c))
+    }
+
+    /// The `k` best (or worst) card options by `want`.
+    fn top_k_by(
+        obs: &Observation,
+        d: &Decision,
+        k: usize,
+        best: bool,
+        want: &dyn Fn(Inst) -> i32,
+    ) -> Vec<usize> {
         let mut idx: Vec<(i32, usize)> = d
             .options
             .iter()
             .enumerate()
-            .map(|(i, o)| {
-                (
-                    if let Opt::Card(c) = o {
-                        Self::want(obs, *c)
-                    } else {
-                        0
-                    },
-                    i,
-                )
-            })
+            .map(|(i, o)| (if let Opt::Card(c) = o { want(*c) } else { 0 }, i))
             .collect();
         idx.sort_by_key(|&(w, i)| if best { (-w, i) } else { (w, i) });
         if d.constraint == Constraint::DistinctEnergyType {
@@ -442,6 +453,29 @@ impl Player for Goldfish {
     }
 }
 
+/// Whether a card's attacks depend on a Stadium being in play.
+fn needs_stadium(def: &std::sync::Arc<tcg_effects::CardDef>) -> bool {
+    use tcg_effects::{Cond, Step};
+    fn mentions(c: &Cond) -> bool {
+        match c {
+            Cond::StadiumInPlay => true,
+            Cond::Not(c) => mentions(c),
+            _ => false,
+        }
+    }
+    let mut all = Vec::new();
+    for a in &def.attacks {
+        Step::walk(&a.steps, &mut all);
+    }
+    all.iter().any(|s| match s {
+        Step::AddDamage { cond: Some(c), .. } | Step::SetDamage { cond: Some(c), .. } => {
+            mentions(c)
+        }
+        Step::If { cond, .. } => mentions(cond),
+        _ => false,
+    })
+}
+
 // ───────────────────────────── running games ─────────────────────────────
 
 /// What happened in one goldfish game, by your own turn number (1-based).
@@ -454,6 +488,10 @@ pub struct GameRecord {
     pub in_play_by: HashMap<String, u16>,
     /// Your turn → damage of the attack made that turn.
     pub attacks: Vec<(u16, u16)>,
+    /// Your board at the last main-phase decision of each of your turns
+    /// (index 0 is your first turn): each Pokémon's evolution stack,
+    /// bottom first, and its Energy count.
+    pub boards: Vec<Vec<(Vec<CardIdx>, u8)>>,
     pub outcome: Option<Outcome>,
 }
 
@@ -466,6 +504,90 @@ pub fn goldfish_game(
     turns: u16,
     player: &mut dyn Player,
     check: bool,
+) -> Result<GameRecord, String> {
+    run_game(cat, deck, going_first, seed, turns, player, check, None)
+}
+
+/// [`goldfish_game`], also returning one line per decision: the turn, the
+/// prompt, your board and hand, and what the player chose.
+pub fn goldfish_trace(
+    cat: &Arc<Catalog>,
+    deck: &[CardIdx],
+    going_first: bool,
+    seed: u64,
+    turns: u16,
+    player: &mut dyn Player,
+) -> Result<(GameRecord, Vec<String>), String> {
+    let mut lines = Vec::new();
+    let rec = run_game(
+        cat,
+        deck,
+        going_first,
+        seed,
+        turns,
+        player,
+        true,
+        Some(&mut lines),
+    )?;
+    Ok((rec, lines))
+}
+
+fn slot_name(g: &Game, s: &Slot) -> String {
+    let mut n = g.info(s.top()).name.clone();
+    if !s.energy.is_empty() {
+        n += &format!(" ({}E)", s.energy.len());
+    }
+    if let Some(t) = s.tool {
+        n += &format!(" [{}]", g.info(t).name);
+    }
+    n
+}
+
+fn describe(g: &Game, o: &Opt) -> String {
+    let card = |c: Inst| g.info(c).name.clone();
+    let slot = |id| {
+        g.players[0]
+            .slot(id)
+            .map_or_else(|| format!("slot {id}"), |s| g.info(s.top()).name.clone())
+    };
+    match o {
+        Opt::Card(c) => card(*c),
+        Opt::Slot(id) => slot(*id),
+        Opt::Mode(m) => format!("mode {m}"),
+        Opt::Yes => "yes".into(),
+        Opt::No => "no".into(),
+        Opt::Action(a) => match *a {
+            Action::PlayBasic(c) => format!("bench {}", card(c)),
+            Action::Evolve(c, s) => format!("evolve {} into {}", slot(s), card(c)),
+            Action::PlayTrainer(c) => format!("play {}", card(c)),
+            Action::AttachTool(c, s) => format!("attach {} to {}", card(c), slot(s)),
+            Action::AttachEnergy(c, s) => format!("attach {} to {}", card(c), slot(s)),
+            Action::UseAbility(s, n) => format!("use ability {n} of {}", slot(s)),
+            Action::Retreat(s) => format!("retreat into {}", slot(s)),
+            Action::Attack(n) => {
+                let a = g.players[0].active.as_ref().map(|s| s.top());
+                format!(
+                    "attack: {}",
+                    a.and_then(|c| g.info(c).attacks.get(n as usize))
+                        .map_or("?".into(), |x| x.name.clone())
+                )
+            }
+            Action::CopiedAttack(s, n) => format!("copy attack {n} of {}", slot(s)),
+            Action::EndTurn => "end turn".into(),
+        },
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_game(
+    cat: &Arc<Catalog>,
+    deck: &[CardIdx],
+    going_first: bool,
+    seed: u64,
+    turns: u16,
+    player: &mut dyn Player,
+    check: bool,
+    mut trace: Option<&mut Vec<String>>,
 ) -> Result<GameRecord, String> {
     let opts = Options {
         goldfish: true,
@@ -486,7 +608,41 @@ pub fn goldfish_game(
             rec.mulligans = g.players[0].mulligans;
         }
         let d = d.clone();
+        if d.prompt == Prompt::Main && d.actor == 0 {
+            let t = g.players[0].turns_taken as usize;
+            if t > 0 {
+                rec.boards.resize(t, Vec::new());
+                rec.boards[t - 1] = g.players[0]
+                    .slots()
+                    .map(|s| {
+                        (
+                            s.stack.iter().map(|&c| g.idx(c)).collect(),
+                            s.energy.len() as u8,
+                        )
+                    })
+                    .collect();
+            }
+        }
         let picks = player.decide(&g.observe(d.actor), &d);
+        if let Some(t) = trace.as_deref_mut() {
+            let me = &g.players[0];
+            let board: Vec<String> = me.slots().map(|s| slot_name(&g, s)).collect();
+            let mut hand: Vec<String> = me.hand.iter().map(|&c| g.info(c).name.clone()).collect();
+            hand.sort();
+            let chose: Vec<String> = picks.iter().map(|&i| describe(&g, &d.options[i])).collect();
+            t.push(format!(
+                "T{} {:?} | board: {} | hand: {} | chose: {}",
+                me.turns_taken,
+                d.prompt,
+                board.join(", "),
+                hand.join(", "),
+                if chose.is_empty() {
+                    "nothing".into()
+                } else {
+                    chose.join(", ")
+                }
+            ));
+        }
         if let Err(e) = g.answer(&picks) {
             if e.starts_with("invariant") {
                 return Err(e);
