@@ -19,14 +19,16 @@
 //!   (the same on every turn; `>=N` defaults to 1).
 //! - `board:REQ & REQ ...`: at your last decision of the turn, the board met
 //!   every requirement. A requirement is `NAME`, optionally `>=COUNT`
-//!   (default 1), optionally `with N energy`. A Pokémon counts for NAME if
+//!   (default 1), optionally `with N energy`, `with tool`, or
+//!   `with N energy and tool`. A Pokémon counts for NAME if
 //!   NAME is anywhere in its evolution stack, so `Dunsparce>=2` counts
 //!   evolved Dunsparce too.
 use std::sync::Arc;
 use std::time::Instant;
 use tcg_rules::{CardIdx, Catalog, Coverage};
 use tcg_sim::{
-    coverage, goldfish_game, goldfish_trace, GameRecord, Goldfish, Plan, Player, Scripted,
+    coverage, goldfish_game, goldfish_trace, BoardSlot, GameRecord, Goldfish, Plan, Player,
+    Scripted,
 };
 
 /// One `board:` requirement.
@@ -34,21 +36,31 @@ struct Req {
     name: String,
     count: usize,
     energy: u8,
+    tool: bool,
 }
 
 fn parse_board(spec: &str) -> Vec<Req> {
     spec.split('&')
         .map(|r| {
             let r = r.trim();
-            let (r, energy) = match r.split_once(" with ") {
-                Some((a, b)) => (
-                    a.trim(),
-                    b.trim_end_matches("energy")
-                        .trim()
-                        .parse()
-                        .expect("`with N energy`"),
-                ),
-                None => (r, 0),
+            // `with N energy`, `with tool`, or both joined by `and`.
+            let (r, mut energy, mut tool) = (r, 0u8, false);
+            let r = match r.split_once(" with ") {
+                Some((a, b)) => {
+                    for part in b.split(" and ").map(str::trim) {
+                        if part == "tool" {
+                            tool = true;
+                        } else {
+                            energy = part
+                                .trim_end_matches("energy")
+                                .trim()
+                                .parse()
+                                .expect("`with N energy` or `with tool`");
+                        }
+                    }
+                    a.trim()
+                }
+                None => r,
             };
             let (name, count) = match r.split_once(">=") {
                 Some((a, b)) => (a.trim(), b.trim().parse().expect(">=COUNT")),
@@ -58,16 +70,21 @@ fn parse_board(spec: &str) -> Vec<Req> {
                 name: name.to_string(),
                 count,
                 energy,
+                tool,
             }
         })
         .collect()
 }
 
-fn board_met(cat: &Catalog, board: &[(Vec<tcg_rules::CardIdx>, u8)], reqs: &[Req]) -> bool {
+fn board_met(cat: &Catalog, board: &[BoardSlot], reqs: &[Req]) -> bool {
     reqs.iter().all(|q| {
         board
             .iter()
-            .filter(|(stack, e)| *e >= q.energy && stack.iter().any(|&c| cat.get(c).name == q.name))
+            .filter(|s| {
+                s.energy >= q.energy
+                    && (!q.tool || s.tool.is_some())
+                    && s.stack.iter().any(|&c| cat.get(c).name == q.name)
+            })
             .count()
             >= q.count
     })
@@ -431,6 +448,21 @@ mod tests {
         let (out, removed, added) = align(&a, &b);
         assert_eq!(out, [1, 2, 3, 5, 4]);
         assert_eq!((removed, added), (vec![2], vec![5]));
+    }
+
+    #[test]
+    fn board_requirements_parse_energy_and_tool() {
+        let r = &super::parse_board(
+            "Genesect with tool & Mega Lopunny ex>=1 with 1 energy and tool",
+        )[..];
+        assert_eq!(
+            (r[0].name.as_str(), r[0].count, r[0].energy, r[0].tool),
+            ("Genesect", 1, 0, true)
+        );
+        assert_eq!(
+            (r[1].name.as_str(), r[1].count, r[1].energy, r[1].tool),
+            ("Mega Lopunny ex", 1, 1, true)
+        );
     }
 
     #[test]
