@@ -1899,7 +1899,9 @@ impl Game {
                     d -= i32::from(amount);
                 }
             }
-        } else {
+        } else if !active {
+            // Benched only: a piercing attack on the Active Pokémon skips
+            // Weakness, not this.
             let curtain = !dinfo.rule_box
                 && self.players[o].slots().any(|s| {
                     self.has_continuous(s, |c| {
@@ -2417,6 +2419,16 @@ impl Game {
             Cond::InPlay { filter } => self.players[p]
                 .slots()
                 .any(|s| self.cat.matches(self.idx(s.top()), filter)),
+            Cond::SharesTypeWithOpponent => {
+                let types = |q: usize| -> Vec<EnergyType> {
+                    self.players[q]
+                        .slots()
+                        .filter_map(|s| self.info(s.top()).ptype)
+                        .collect()
+                };
+                let theirs = types(1 - p);
+                types(p).iter().any(|t| theirs.contains(t))
+            }
             Cond::ToolSpecialEnergyOrStadium => {
                 self.stadium.is_some() || !self.blowtorch_targets(1 - ctx.player).is_empty()
             }
@@ -2528,6 +2540,12 @@ impl Game {
             Target::YourStage2 => pl
                 .slots()
                 .filter(|s| self.info(s.top()).stage() == Some(Stage::Stage2))
+                .map(|s| s.id)
+                .collect(),
+            Target::YourBenchedColorless => pl
+                .bench
+                .iter()
+                .filter(|s| self.info(s.top()).ptype == Some(EnergyType::Colorless))
                 .map(|s| s.id)
                 .collect(),
             Target::YourBenchedEthans => pl
