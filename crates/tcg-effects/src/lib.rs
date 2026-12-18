@@ -299,6 +299,13 @@ pub enum Step {
         up_to: bool,
         to: Target,
     },
+    /// `who`'s Active Pokémon is now affected by a Special Condition.
+    Inflict {
+        condition: SpecialCondition,
+        who: Who,
+    },
+    /// The previous step's target recovers from all Special Conditions.
+    Recover,
     /// Switch your Active Pokémon with one of your Benched Pokémon.
     Switch {
         #[serde(default)]
@@ -499,6 +506,17 @@ pub enum Who {
     You,
     Opponent,
     Each,
+}
+
+/// Special Conditions (rulebook p.15). They only affect an Active Pokémon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecialCondition {
+    Asleep,
+    Burned,
+    Confused,
+    Paralyzed,
+    Poisoned,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]

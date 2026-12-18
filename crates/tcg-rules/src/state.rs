@@ -23,6 +23,36 @@ pub struct Slot {
     /// Bitmask of definition abilities used, valid for `abilities_turn`.
     pub abilities_used: u8,
     pub abilities_turn: u16,
+    /// Special Conditions; only an Active Pokémon has any.
+    pub cond: Conditions,
+}
+
+/// Asleep, Confused and Paralyzed turn the card, so only the latest applies.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Rotation {
+    #[default]
+    Upright,
+    Asleep,
+    Confused,
+    Paralyzed,
+}
+
+/// A Pokémon's Special Conditions (rulebook p.15–16).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Conditions {
+    pub rotation: Rotation,
+    /// Game turn it was Paralyzed; it recovers at the Pokémon Checkup after
+    /// its owner's next turn.
+    pub paralyzed_turn: u16,
+    pub poisoned: bool,
+    pub burned: bool,
+}
+
+impl Conditions {
+    /// Asleep or Paralyzed: can't attack or retreat.
+    pub fn immobile(&self) -> bool {
+        matches!(self.rotation, Rotation::Asleep | Rotation::Paralyzed)
+    }
 }
 
 impl Slot {
@@ -144,8 +174,8 @@ pub enum Event {
         player: u8,
         slot: SlotId,
     },
-    /// Damage from an attack placed on `player`'s Pokémon, after Weakness
-    /// and Resistance.
+    /// Damage placed on `player`'s Pokémon: by an attack (after Weakness
+    /// and Resistance), by Confusion, or at Pokémon Checkup.
     Damaged {
         player: u8,
         slot: SlotId,
@@ -163,6 +193,21 @@ pub enum Event {
         player: u8,
         n: u8,
         turn: u16,
+    },
+    CoinFlip {
+        player: u8,
+        heads: bool,
+    },
+    /// `player`'s Active Pokémon is now affected by `condition`.
+    Conditioned {
+        player: u8,
+        slot: SlotId,
+        condition: tcg_effects::SpecialCondition,
+    },
+    /// A Confused Pokémon's attack failed on tails.
+    ConfusedAttackFailed {
+        player: u8,
+        slot: SlotId,
     },
 }
 
