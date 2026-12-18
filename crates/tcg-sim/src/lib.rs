@@ -367,7 +367,19 @@ impl Goldfish {
                 return true;
             }
         }
-        let continuous_matters = def.continuous.iter().any(|k| !k.opponent_only());
+        // Effects on the opponent (Battle Cage's shield against Phantom
+        // Dive) matter when there is one.
+        let continuous_matters = def
+            .continuous
+            .iter()
+            .any(|k| Self::has_opponent(obs) || !k.opponent_only());
+        // Never replace your own Stadium.
+        if obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
+            && obs.stadium().is_some()
+            && obs.stadium_owner() == Some(obs.me)
+        {
+            return false;
+        }
         // A Stadium also matters if one of your attacks needs a Stadium in play.
         let enables_attack = obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
             && obs.stadium().is_none()

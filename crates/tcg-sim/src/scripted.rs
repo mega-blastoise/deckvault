@@ -375,6 +375,35 @@ impl Scripted {
         self.want_after(obs, c, &[])
     }
 
+    /// A reserved Energy in hand is still needed: the copies in hand don't
+    /// exceed the Pokémon it's kept for, in play without one or in hand.
+    fn reserve_needed(&self, obs: &Observation, r: &Reserve) -> bool {
+        let me = obs.me;
+        let in_play = obs
+            .active(me)
+            .into_iter()
+            .chain(obs.bench(me))
+            .filter(|s| {
+                r.only_on.iter().any(|n| n == &obs.info(s.top()).name)
+                    && !s.energy.iter().any(|&x| obs.info(x).name == r.card)
+            })
+            .count();
+        let in_hand = obs
+            .hand()
+            .iter()
+            .filter(|&&h| {
+                let n = &obs.info(h).name;
+                r.only_on.iter().any(|o| o == n) && !self.never(n)
+            })
+            .count();
+        let copies = obs
+            .hand()
+            .iter()
+            .filter(|&&h| obs.info(h).name == r.card)
+            .count();
+        copies <= in_play + in_hand
+    }
+
     /// [`Self::want`], counting `picked` as already in hand.
     fn want_after(&self, obs: &Observation, c: Inst, picked: &[Inst]) -> i32 {
         let info = obs.info(c);
@@ -474,7 +503,18 @@ impl Scripted {
                 let s = obs.slot(me, slot)?;
                 let card = &obs.info(e).name;
                 let top = &obs.info(s.top()).name;
-                if let Some(r) = self.plan.reserve.iter().find(|r| &r.card == card) {
+                if let Some(r) = self
+                    .plan
+                    .reserve
+                    .iter()
+                    .find(|r| &r.card == card && self.reserve_needed(obs, r))
+                {
+                    if r.only_on.iter().any(|n| n == top)
+                        && !s.energy.iter().any(|&x| &obs.info(x).name == card)
+                    {
+                        // The Pokémon it's kept for.
+                        return Some(Some(50));
+                    }
                     // A reserved Energy still goes on the plan's main
                     // attacker, Active, when it's the only usable Energy and
                     // lets it attack this turn (after Crushing Hammer, say).
