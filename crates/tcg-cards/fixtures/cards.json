@@ -6621,5 +6621,28 @@
 "number": "1",
 "weaknesses": [],
 "resistances": []
+},
+{
+"id": "sv1-171",
+"name": "Energy Retrieval",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Put up to 2 Basic Energy cards from your discard pile into your hand.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "G",
+"setId": "sv1",
+"number": "171",
+"weaknesses": [],
+"resistances": []
 }
 ]

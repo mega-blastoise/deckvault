@@ -1,0 +1,7 @@
+name = "Forest of Vitality"
+text = '''
+Each player's Grass Pokémon can evolve into Grass Pokémon during the turn they play those Pokémon, except during their first turn.'''
+status = "provisional"
+continuous = [{ evolve_same_turn = { pokemon_type = "grass" } }]
+
+[play]

@@ -118,6 +118,13 @@ pub enum Continuous {
     SurviveAtFullHp,
     /// Skyliner: your Basic Pokémon in play have no Retreat Cost.
     NoRetreatForYourBasics,
+    /// Wild Growth: each Basic `energy_type` Energy attached to your
+    /// Pokémon provides 2 of that type. Doesn't stack.
+    BasicEnergyProvidesTwo { energy_type: EnergyType },
+    /// Forest of Vitality (on a Stadium): each player's `pokemon_type`
+    /// Pokémon can evolve into `pokemon_type` Pokémon the turn they're
+    /// played, except during that player's first turn.
+    EvolveSameTurn { pokemon_type: EnergyType },
     /// Not yet implemented.
     Todo {
         note: String,
@@ -496,6 +503,9 @@ pub enum Step {
         /// "You may switch": the player can decline.
         #[serde(default)]
         may: bool,
+        /// "Your opponent chooses the new Active Pokémon" (Push Down).
+        #[serde(default)]
+        they_choose: bool,
     },
     /// Evolve a Pokémon in play from a card in hand (Rare Candy).
     EvolveFromHand {
@@ -526,7 +536,18 @@ pub enum Step {
         #[serde(default)]
         filter: Filter,
         amount: Max,
+        /// Heal the previous step's target ("heal 30 damage from that
+        /// Pokémon") instead of choosing.
+        #[serde(default)]
+        that_pokemon: bool,
     },
+    /// "This Pokémon also does `amount` damage to itself."
+    DamageThis {
+        amount: u16,
+    },
+    /// Briar: this turn, when your Tera Pokémon's attack Knocks Out your
+    /// opponent's Active Pokémon, take 1 more Prize card.
+    ExtraPrizeForTeraKo,
     /// Put all Energy attached to the previous step's target into `to`.
     ReturnAttachedEnergy {
         to: Dest,
@@ -576,6 +597,9 @@ pub enum Count {
     },
     /// Energy attached to both Active Pokémon.
     EnergyOnActives,
+    /// `energy_type` Energy provided by all of your Pokémon's attached
+    /// Energy (Syrup Storm; Wild Growth counts double).
+    EnergyInPlay { energy_type: EnergyType },
 }
 
 impl Step {
@@ -758,6 +782,9 @@ pub enum NextTurnEffect {
     TakesMore { amount: u16 },
     /// "this Pokémon can't attack"
     ThisCantAttack,
+    /// "attacks used by the Defending Pokémon do `amount` less damage
+    /// (before applying Weakness and Resistance)"
+    DealsLess { amount: u16 },
 }
 
 /// Which Pokémon a `next_turn` effect is on.

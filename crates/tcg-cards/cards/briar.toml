@@ -1,0 +1,9 @@
+name = "Briar"
+text = '''
+You can use this card only if your opponent has exactly 2 Prize cards remaining. During this turn, if your opponent's Active Pokémon is Knocked Out by damage from an attack used by your Tera Pokémon, take 1 more Prize card.'''
+status = "provisional"
+notes = ["Approximation: the extra Prize card applies to any Knock Out of the opponent's Active Pokémon this turn while your Active Pokémon is a Tera Pokémon (in practice, its attack)."]
+
+[play]
+requires = [{ prizes_remaining = { who = "opponent", eq = 2 } }]
+steps = ["extra_prize_for_tera_ko"]

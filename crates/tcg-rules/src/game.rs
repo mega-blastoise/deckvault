@@ -248,6 +248,9 @@ pub struct Game {
     /// the Defending Pokémon (Demolish). Its damage may be placed after its
     /// steps' context has closed.
     pierce: bool,
+    /// Briar: (player, turn) whose Tera Pokémon take 1 more Prize card for
+    /// Knocking Out the opponent's Active Pokémon this turn.
+    extra_prize_tera: Option<(u8, u16)>,
     phase: Phase,
     frames: Vec<Frame>,
     ctxs: Vec<Ctx>,
@@ -338,6 +341,7 @@ impl Game {
             rng: ChaCha8Rng::seed_from_u64(seed),
             next_slot: 1,
             pierce: false,
+            extra_prize_tera: None,
             phase: Phase::Setup(0),
             frames: Vec::new(),
             ctxs: Vec::new(),
@@ -391,6 +395,7 @@ impl Game {
             rng: ChaCha8Rng::seed_from_u64(7),
             next_slot,
             pierce: false,
+            extra_prize_tera: None,
             phase: Phase::Main,
             frames: Vec::new(),
             ctxs: Vec::new(),
@@ -874,8 +879,27 @@ impl Game {
     fn can_evolve_onto(&self, card: Inst, s: &Slot) -> bool {
         let info = self.info(card);
         info.evolves_from.as_deref() == Some(self.info(s.top()).name.as_str())
-            && s.entered_turn < self.turn
+            && (s.entered_turn < self.turn || self.evolves_same_turn(card, s))
             && s.evolved_turn != self.turn
+    }
+
+    /// Forest of Vitality: a Pokémon of the Stadium's type played this turn
+    /// can evolve into one of that type, except on its owner's first turn.
+    fn evolves_same_turn(&self, card: Inst, s: &Slot) -> bool {
+        let Some(t) = self.stadium.and_then(|st| {
+            self.info(st).def.as_ref().and_then(|d| {
+                d.continuous.iter().find_map(|c| match c {
+                    Continuous::EvolveSameTurn { pokemon_type } => Some(*pokemon_type),
+                    _ => None,
+                })
+            })
+        }) else {
+            return false;
+        };
+        let p = self.current as usize;
+        self.players[p].turns_taken > 1
+            && self.info(card).ptype == Some(t)
+            && self.info(s.top()).ptype == Some(t)
     }
 
     fn trainer_playable(&self, p: u8, c: Inst) -> bool {
@@ -918,6 +942,7 @@ impl Game {
             Some(Step::Switch {
                 who: Who::You,
                 may: false,
+                ..
             }) => !self.players[p as usize].bench.is_empty(),
             Some(Step::Switch {
                 who: Who::Opponent, ..
@@ -960,9 +985,28 @@ impl Game {
 
     pub fn provided(&self, s: &Slot) -> Vec<Prov> {
         let basic = self.info(s.top()).is_basic_pokemon();
+        // Wild Growth on any of the owner's Pokémon.
+        let doubled: Option<EnergyType> = self
+            .players
+            .iter()
+            .find(|pl| pl.slots().any(|x| x.id == s.id))
+            .and_then(|pl| {
+                pl.slots()
+                    .flat_map(|x| self.continuous(x))
+                    .find_map(|c| match c {
+                        Continuous::BasicEnergyProvidesTwo { energy_type } => Some(*energy_type),
+                        _ => None,
+                    })
+            });
         s.energy
             .iter()
-            .map(|&e| {
+            .flat_map(|&e| {
+                let twice = doubled.is_some_and(|t| {
+                    self.info(e).basic_energy() && self.info(e).energy_type == Some(t)
+                });
+                std::iter::repeat_n(e, if twice { 2 } else { 1 })
+            })
+            .map(|e| {
                 let on_basic = self
                     .info(e)
                     .def
@@ -1768,7 +1812,17 @@ impl Game {
                 _ => 0,
             })
             .sum::<i32>();
-        let mut d = i32::from(damage) + bonus;
+        // Growl: the attacker's attacks do less (before Weakness).
+        let deals_less: i32 = self
+            .lingering
+            .iter()
+            .filter(|l| l.turn == self.turn && l.slot == Some(attacker))
+            .map(|l| match l.effect {
+                NextTurnEffect::DealsLess { amount } => i32::from(amount),
+                _ => 0,
+            })
+            .sum();
+        let mut d = (i32::from(damage) + bonus - deals_less).max(0);
         if active && !pierce {
             let atype = self.players[p as usize]
                 .slots()
@@ -1939,7 +1993,18 @@ impl Game {
                     pl.bench.remove(i)
                 };
                 let top = self.idx(slot.top());
-                let value = self.info(slot.top()).prize_value as usize;
+                let mut value = self.info(slot.top()).prize_value as usize;
+                // Briar: the attacker is the current player's Tera Pokémon.
+                if lost_active[q as usize]
+                    && q != self.current
+                    && self.extra_prize_tera == Some((self.current, self.turn))
+                    && self.players[self.current as usize]
+                        .active
+                        .as_ref()
+                        .is_some_and(|a| self.info(a.top()).tera)
+                {
+                    value += 1;
+                }
                 self.players[q as usize].discard.extend(slot.cards());
                 self.log.push(Event::KnockedOut {
                     player: q,
@@ -2195,6 +2260,11 @@ impl Game {
                 .into_iter()
                 .map(|q| self.players[q as usize].bench.len())
                 .sum(),
+            Count::EnergyInPlay { energy_type } => self.players[p as usize]
+                .slots()
+                .flat_map(|s| self.provided(s))
+                .filter(|pr| *pr == Prov::Type(*energy_type))
+                .count(),
             Count::EnergyOnActives => self
                 .players
                 .iter()
@@ -2378,6 +2448,8 @@ impl Game {
             });
         }
         self.ctxs[c].last_moved = cards.len();
+        // "that Pokémon" in a later step (Ripening Charge).
+        self.ctxs[c].attach_target = Some(slot);
     }
 
     fn ask_slot(&self, c: usize, prompt: Prompt, slots: &[SlotId], st: StepState) -> Flow {
@@ -2401,16 +2473,7 @@ impl Game {
         // Rulebook p.20 (F): effects before damage, then damage, then all
         // other effects. Steps that compute damage come first in a
         // definition; the first other step places the damage.
-        let modifier = matches!(
-            step,
-            Step::AddDamage { .. }
-                | Step::SetDamage { .. }
-                | Step::DamagePer { .. }
-                | Step::If { .. }
-                | Step::IgnoreDefenderEffects
-                | Step::FlipUntilTails { .. }
-                | Step::DiscardEnergyForDamage { .. }
-        );
+        let modifier = is_damage_modifier(step);
         if !modifier && self.ctxs[c].is_attack && !self.ctxs[c].damage_done {
             self.place_attack_damage(c);
         }
@@ -2609,9 +2672,14 @@ impl Game {
                     StepState::default(),
                 )
             }
-            Step::Switch { who, may } => {
+            Step::Switch {
+                who,
+                may,
+                they_choose,
+            } => {
                 if *who == Who::Opponent {
-                    // You choose 1 of the opponent's Benched Pokémon to switch in.
+                    // You choose 1 of the opponent's Benched Pokémon to switch
+                    // in, or they do (Push Down).
                     let slots = self.opponent_slots(p, true);
                     return match slots.len() {
                         0 => Flow::Next,
@@ -2619,7 +2687,20 @@ impl Game {
                             self.swap_active(1 - p, slots[0]);
                             Flow::Next
                         }
-                        _ => self.ask_slot(c, Prompt::SwitchTarget, &slots, StepState::default()),
+                        _ => {
+                            let Flow::Ask(mut d, st) = self.ask_slot(
+                                c,
+                                Prompt::SwitchTarget,
+                                &slots,
+                                StepState::default(),
+                            ) else {
+                                unreachable!()
+                            };
+                            if *they_choose {
+                                d.actor = 1 - p;
+                            }
+                            Flow::Ask(d, st)
+                        }
                     };
                 }
                 if *who != Who::You {
@@ -2653,6 +2734,28 @@ impl Game {
                 let n = self.count(c, count) as u16;
                 let d = &mut self.ctxs[c].damage;
                 *d = if *add { *d + amount * n } else { amount * n };
+                Flow::Next
+            }
+            Step::Heal {
+                that_pokemon: true, ..
+            } => {
+                if let Some(t) = ctx.attach_target {
+                    self.heal(c, step, t);
+                } else {
+                    self.ctxs[c].last_moved = 0;
+                }
+                Flow::Next
+            }
+            Step::DamageThis { amount } => {
+                if let Some(id) = ctx.this {
+                    if let Some(s) = self.players[p as usize].slot_mut(id) {
+                        s.damage += *amount;
+                    }
+                }
+                Flow::Next
+            }
+            Step::ExtraPrizeForTeraKo => {
+                self.extra_prize_tera = Some((p, self.turn));
                 Flow::Next
             }
             Step::Heal { filter, .. } => {
@@ -3458,6 +3561,26 @@ fn prov_of(p: Provides) -> Prov {
     match p {
         Provides::AnyType => Prov::Any,
         p => Prov::Type(provides_type(p)),
+    }
+}
+
+/// Steps that compute an attack's damage rather than act after it. A coin
+/// flip counts when both outcomes only change the damage ("Flip a coin. If
+/// heads, this attack does 20 more damage").
+fn is_damage_modifier(step: &Step) -> bool {
+    match step {
+        Step::AddDamage { .. }
+        | Step::SetDamage { .. }
+        | Step::DamagePer { .. }
+        | Step::If { .. }
+        | Step::IgnoreDefenderEffects
+        | Step::FlipUntilTails { .. }
+        | Step::DiscardEnergyForDamage { .. } => true,
+        Step::Flip { heads, tails } => heads
+            .iter()
+            .chain(tails.iter())
+            .all(|s| matches!(s, Step::AddDamage { .. } | Step::SetDamage { .. })),
+        _ => false,
     }
 }
 

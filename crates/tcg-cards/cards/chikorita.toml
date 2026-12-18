@@ -1,0 +1,9 @@
+name = "Chikorita"
+text = '''
+Attack Growl [Colorless] : During your opponent's next turn, attacks used by the Defending Pokémon do 20 less damage (before applying Weakness and Resistance).
+Attack Seed Bomb [Grass,Grass] 30:'''
+status = "provisional"
+
+[[attacks]]
+name = "Growl"
+steps = [{ next_turn = { effect = { deals_less = { amount = 20 } }, on = "defending" } }]

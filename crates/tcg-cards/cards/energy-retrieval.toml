@@ -1,0 +1,8 @@
+name = "Energy Retrieval"
+text = '''
+Put up to 2 Basic Energy cards from your discard pile into your hand.'''
+status = "provisional"
+
+[play]
+requires = [{ has = { zone = "discard", filter = { basic_energy = true } } }]
+steps = [{ search = { from = "discard", filter = { basic_energy = true }, max = 2, up_to = true, to = "hand" } }]
