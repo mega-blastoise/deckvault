@@ -53,6 +53,11 @@ pub struct Plan {
     /// it; otherwise draw. Ties follow this list's order.
     #[serde(default)]
     pub supporters: Vec<String>,
+    /// Pokémon kept in hand and Benched only when you have no Supporter in
+    /// hand and haven't played one this turn: their on-Bench Ability finds
+    /// one (Meowth ex's Last-Ditch Catch).
+    #[serde(default)]
+    pub hold: Vec<String>,
     /// Cards never to play or search for.
     #[serde(default)]
     pub never: Vec<String>,
@@ -125,6 +130,7 @@ impl Plan {
         }
         used.extend(self.supporters.iter().map(String::as_str));
         used.extend(self.never.iter().map(String::as_str));
+        used.extend(self.hold.iter().map(String::as_str));
         let missing: Vec<&str> = used.into_iter().filter(|n| !names.contains(n)).collect();
         if missing.is_empty() {
             Ok(())
@@ -296,6 +302,26 @@ impl Scripted {
         covered
     }
 
+    /// The first `energy_to` Pokémon in play needs 1 or 2 more Energy for
+    /// its strongest attack.
+    fn attack_one_or_two_short(&self, obs: &Observation) -> bool {
+        let Some(main) = self.plan.energy_to.first() else {
+            return false;
+        };
+        let slots = obs.active(obs.me).into_iter().chain(obs.bench(obs.me));
+        slots.filter(|s| &obs.info(s.top()).name == main).any(|s| {
+            let cost = obs
+                .info(s.top())
+                .attacks
+                .iter()
+                .map(|a| a.cost.len())
+                .max()
+                .unwrap_or(0);
+            let short = cost.saturating_sub(s.energy.len());
+            (1..=2).contains(&short)
+        })
+    }
+
     fn usable_energy_in_hand(&self, obs: &Observation) -> usize {
         obs.hand()
             .iter()
@@ -310,6 +336,16 @@ impl Scripted {
         let Some(play) = obs.info(c).def.as_ref().and_then(|d| d.play.as_ref()) else {
             return 40 - r;
         };
+        // A Supporter that attaches Energy (Crispin) comes first when it
+        // gives the plan's main attacker in play the Energy for its attack
+        // this turn, counting the turn's own attachment.
+        let attaches = play
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::AttachSelection { .. } | Step::Attach { .. }));
+        if attaches && self.attack_one_or_two_short(obs) {
+            return 52 - r;
+        }
         let draws = play
             .steps
             .iter()
@@ -402,6 +438,16 @@ impl Scripted {
                 let name = &obs.info(c).name;
                 if self.never(name) {
                     None
+                } else if self.plan.hold.iter().any(|n| n == name) {
+                    let supporter_in_hand = obs
+                        .hand()
+                        .iter()
+                        .any(|&h| obs.info(h).kind == Kind::Trainer(TrainerKind::Supporter));
+                    if obs.supporter_played() || supporter_in_hand {
+                        None
+                    } else {
+                        Some(55)
+                    }
                 } else {
                     self.bench_need(obs, name, 0).map(|r| 60 - r)
                 }

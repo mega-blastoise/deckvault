@@ -316,6 +316,15 @@ impl Goldfish {
         if !play.modes.is_empty() {
             return true;
         }
+        // Energy Switch: only when moving 1 Basic Energy from the Bench lets
+        // the Active Pokémon attack this turn.
+        if play
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::MoveEnergy { to_this: false, .. }))
+        {
+            return Self::energy_switch_enables_attack(obs);
+        }
         if Self::has_opponent(obs) {
             // Gust only to Knock Out a Benched Pokémon this turn.
             let gusts = play.steps.iter().any(|s| {
@@ -354,6 +363,29 @@ impl Goldfish {
                 .any(|s| s.damage > 0 && cat.matches(obs.idx(s.top()), filter));
         }
         true
+    }
+
+    /// Moving one Basic Energy from a Benched Pokémon to the Active lets an
+    /// attack be paid for that can't be now.
+    fn energy_switch_enables_attack(obs: &Observation) -> bool {
+        let Some(a) = obs.active(obs.me) else {
+            return false;
+        };
+        let info = obs.info(a.top());
+        let prov = obs.provided(a);
+        if info.attacks.iter().any(|x| can_pay(&x.cost, &prov)) {
+            return false;
+        }
+        obs.bench(obs.me)
+            .iter()
+            .flat_map(|s| s.energy.iter())
+            .any(|&e| {
+                obs.info(e).basic_energy() && {
+                    let mut with = prov.clone();
+                    with.push(obs.provides(e));
+                    info.attacks.iter().any(|x| can_pay(&x.cost, &with))
+                }
+            })
     }
 
     /// A two-player game: the opponent has a Pokémon in play.
