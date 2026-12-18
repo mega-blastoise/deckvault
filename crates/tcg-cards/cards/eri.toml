@@ -4,4 +4,4 @@ Your opponent reveals their hand, and you discard up to 2 Item cards you find th
 status = "provisional"
 
 [play]
-steps = [{ todo = { note = "Opponent reveals their hand; discard up to 2 Item cards from it", needs = "opponent" } }]
+steps = [{ discard_from_opponent_hand = { max = 2, filter = { trainer = "item" } } }]

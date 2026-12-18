@@ -179,13 +179,13 @@ fn prism_energy_provides_colorless_on_an_evolution() {
 }
 
 #[test]
-fn mist_energy_provides_colorless_and_its_protection_waits_for_phase_2() {
+fn mist_energy_provides_colorless() {
     let g = Board::default()
         .active(BUNEARY, &[MIST])
         .deck(&[PSY])
         .build();
     assert!(g.legal_actions(0).contains(&Action::Attack(0)));
-    assert!(opponent_pending(MIST));
+    assert!(!opponent_pending(MIST), "implemented in Phase 2");
 }
 
 // ── Supporters, Items, Stadium ──
@@ -311,7 +311,8 @@ fn clefairy_full_moon_rondo_counts_both_benches() {
         .build();
     act(&mut g, |_, a| matches!(a, Action::Attack(0)));
     assert_eq!(damage_dealt(&g), Some(20 + 2 * 20));
-    assert!(opponent_pending(CLEFAIRY_EX), "Fairy Zone");
+    // Fairy Zone: implemented in Phase 2 (tests/lopunny_list.rs).
+    assert!(!opponent_pending(CLEFAIRY_EX));
 }
 
 #[test]
@@ -414,12 +415,9 @@ fn mew_teleportation_burst_may_switch() {
 
 #[test]
 fn opponent_only_pokemon_are_complete_for_goldfish() {
-    for id in [STUNFISK, GENESECT] {
+    // All implemented in Phase 2 (tests/bench_damage.rs, lopunny_list.rs).
+    for id in [STUNFISK, GENESECT, MUNKIDORI, SHAYMIN] {
         assert_eq!(coverage(id), Coverage::Provisional, "{id}");
-        assert!(opponent_pending(id), "{id}");
-    }
-    // Implemented in Phase 2 (tests/bench_damage.rs).
-    for id in [MUNKIDORI, SHAYMIN] {
         assert!(!opponent_pending(id), "{id}");
     }
 }
@@ -436,15 +434,15 @@ fn munkidori_mind_bend_does_60_in_goldfish() {
 }
 
 #[test]
-fn psyduck_damp_is_not_implemented_yet() {
-    assert_eq!(coverage(PSYDUCK), Coverage::Partial);
+fn psyduck_damp_is_defined() {
+    assert_eq!(coverage(PSYDUCK), Coverage::Provisional);
 }
 
 #[test]
 fn eri_acts_only_on_the_opponent() {
     const ERI: &str = "sv5-146";
     assert_eq!(coverage(ERI), Coverage::Provisional);
-    assert!(opponent_pending(ERI));
+    assert!(!opponent_pending(ERI), "implemented in Phase 2");
     let mut g = Board::default()
         .active(BUNEARY, &[])
         .hand(&[ERI])

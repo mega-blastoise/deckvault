@@ -3,4 +3,4 @@ text = '''
 Ability Damp: Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself.
 Attack Ram [Colorless,Colorless] 20:'''
 status = "provisional"
-continuous = [{ todo = { note = "Damp: Pokémon in play lose Abilities that require Knocking Out the user" } }]
+continuous = ["damp"]

@@ -288,7 +288,7 @@ impl Goldfish {
     /// effects only act on the opponent (Boss's Orders, Special Red Card,
     /// Battle Cage) don't, and healing does nothing with no damage in play.
     fn does_something(obs: &Observation, c: Inst) -> bool {
-        use tcg_effects::{Continuous, Needs, Step, Who};
+        use tcg_effects::Step;
         let Some(def) = &obs.info(c).def else {
             return true;
         };
@@ -296,27 +296,7 @@ impl Goldfish {
         if !play.modes.is_empty() {
             return true;
         }
-        let opponent_only = |st: &Step| {
-            matches!(
-                st,
-                Step::Todo {
-                    needs: Needs::Opponent,
-                    ..
-                } | Step::Switch {
-                    who: Who::Opponent,
-                    ..
-                }
-            )
-        };
-        let continuous_matters = def.continuous.iter().any(|k| {
-            !matches!(
-                k,
-                Continuous::Todo {
-                    needs: Needs::Opponent,
-                    ..
-                }
-            )
-        });
+        let continuous_matters = def.continuous.iter().any(|k| !k.opponent_only());
         // A Stadium also matters if one of your attacks needs a Stadium in play.
         let enables_attack = obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
             && obs.stadium().is_none()
@@ -324,7 +304,7 @@ impl Goldfish {
                 .my_decklist()
                 .iter()
                 .any(|&i| obs.catalog().get(i).def.as_ref().is_some_and(needs_stadium));
-        if play.steps.iter().all(opponent_only) && !continuous_matters && !enables_attack {
+        if play.steps.iter().all(Step::opponent_only) && !continuous_matters && !enables_attack {
             return false;
         }
         if let Some(Step::Heal { filter, .. }) = play.steps.first() {

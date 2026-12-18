@@ -5,4 +5,7 @@ status = "provisional"
 
 [play]
 requires = [{ prizes_remaining = { who = "opponent", at_most = 3 } }]
-steps = [{ todo = { note = "Opponent puts hand on the bottom of their deck and, if any, draws 3", needs = "opponent" } }]
+steps = [
+  { hand_to_deck_bottom = { who = "opponent" } },
+  { if = { cond = "previous_step_moved_any", then = [{ draw = { n = 3, who = "opponent" } }] } },
+]

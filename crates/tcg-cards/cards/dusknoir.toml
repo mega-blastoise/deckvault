@@ -1,0 +1,14 @@
+name = "Dusknoir"
+text = '''
+Ability Cursed Blast: Once during your turn, you may put 13 damage counters on 1 of your opponent's Pokémon. If you use this Ability, this Pokémon is Knocked Out.
+Attack Shadow Bind [Psychic,Psychic,Colorless] 150: During your opponent's next turn, the Defending Pokémon can't retreat.'''
+
+[[abilities]]
+name = "Cursed Blast"
+trigger = "activated"
+once_per_turn = true
+steps = [{ place_counters = { n = 13, on = "opponent_pokemon" } }, "knock_out_this"]
+
+[[attacks]]
+name = "Shadow Bind"
+steps = [{ next_turn = { effect = "cant_retreat", on = "defending" } }]
