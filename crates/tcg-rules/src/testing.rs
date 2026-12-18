@@ -85,6 +85,7 @@ impl Board {
             evolved_turn: 0,
             abilities_used: 0,
             abilities_turn: 0,
+            cond: Default::default(),
         };
         self.next_slot += 1;
         s
@@ -259,6 +260,29 @@ pub fn sorted(v: &[&str]) -> Vec<String> {
     let mut v: Vec<String> = v.iter().map(|s| s.to_string()).collect();
     v.sort();
     v
+}
+
+/// Put a Special Condition ("asleep", "burned", "confused", "paralyzed",
+/// "poisoned") on player `p`'s Active Pokémon, as if inflicted this turn.
+pub fn inflict(g: &mut Game, p: u8, cond: &str) {
+    use crate::state::Rotation;
+    let turn = g.turn;
+    let c = &mut g.players[p as usize]
+        .active
+        .as_mut()
+        .expect("an Active Pokémon")
+        .cond;
+    match cond {
+        "asleep" => c.rotation = Rotation::Asleep,
+        "confused" => c.rotation = Rotation::Confused,
+        "paralyzed" => {
+            c.rotation = Rotation::Paralyzed;
+            c.paralyzed_turn = turn;
+        }
+        "poisoned" => c.poisoned = true,
+        "burned" => c.burned = true,
+        _ => panic!("unknown Special Condition {cond}"),
+    }
 }
 
 /// The pending decision's prompt.

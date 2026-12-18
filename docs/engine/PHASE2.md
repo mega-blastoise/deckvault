@@ -32,5 +32,31 @@ New events: `Damaged`, `KnockedOut`, `TookPrizes`. Goldfish games are
 unchanged, because the goldfish opponent has no Pokémon to hit.
 
 Not yet in this slice: effects on the Defending Pokémon (step 5), damage
-to Benched Pokémon, damage counters placed by effects, Special Conditions
-and Pokémon Checkup.
+to Benched Pokémon, and damage counters placed by effects.
+
+## Slice 2: Special Conditions and Pokémon Checkup
+
+From the rulebook (Pokémon Checkup, p.14; Special Conditions, p.15–16):
+
+- Asleep, Confused and Paralyzed turn the card, so only the latest one
+  applies. Poisoned and Burned use markers and stack with them.
+- Asleep and Paralyzed Pokémon can't attack or retreat. Switch effects
+  still move them.
+- A Confused Pokémon flips before attacking. On tails the attack doesn't
+  happen, the Pokémon takes 30 damage, and the turn ends.
+- Pokémon Checkup runs between turns for both players, in the order
+  Poisoned (10 damage), Burned (20 damage, then heads recovers), Asleep
+  (heads recovers), Paralyzed (recovers after its owner's next turn). Knock
+  Outs and Prize cards follow, and a new Active is chosen before the next
+  turn starts.
+- Going to the Bench or evolving removes all Special Conditions.
+- Damage from Confusion and Checkup ignores Weakness and Resistance.
+
+Effect language: `inflict { condition, who }` on `who`'s Active Pokémon,
+and `recover` for the previous step's target. Coin flips use the game's
+seeded RNG and log `CoinFlip`. Cards: Munkidori's Mind Bend (Confused) and
+Pokémon Center Lady.
+
+Not yet: effects that make Pokémon immune to Special Conditions (Festival
+Grounds), Pecharunt ex's Subjugating Chains, and Abilities that act during
+Checkup.

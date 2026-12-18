@@ -7,14 +7,15 @@
 //! There are no callbacks and no coroutines in card code.
 
 use crate::catalog::{CardIdx, CardInfo, Catalog, Kind};
-use crate::state::{check_invariants, Event, Inst, Player, Slot, SlotId};
+use crate::state::{check_invariants, Conditions, Event, Inst, Player, Rotation, Slot, SlotId};
 use rand::seq::SliceRandom;
+use rand::Rng;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use std::sync::Arc;
 use tcg_effects::{
     Amount, Cond, Continuous, Count, Dest, Distinct, EnergyType, Filter, Max, Needs, Provides,
-    Rest, Stage, Step, Steps, Target, TrainerKind, Trigger, Who, Zone,
+    Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind, Trigger, Who, Zone,
 };
 
 // ───────────────────────────── decisions ─────────────────────────────
@@ -225,6 +226,9 @@ pub struct Game {
     decklists: [Vec<CardIdx>; 2],
     /// An attack finished: end the turn once new Active Pokémon are chosen.
     end_turn_pending: bool,
+    /// Pokémon Checkup is done: start the next turn once new Active Pokémon
+    /// are chosen.
+    next_turn_pending: bool,
     /// Players who must choose a new Active Pokémon after a Knock Out.
     replace_active: [bool; 2],
 }
@@ -299,6 +303,7 @@ impl Game {
             actions_this_turn: 0,
             decklists: decks,
             end_turn_pending: false,
+            next_turn_pending: false,
             replace_active: [false; 2],
         };
         g.advance();
@@ -349,10 +354,16 @@ impl Game {
             actions_this_turn: 0,
             decklists,
             end_turn_pending: false,
+            next_turn_pending: false,
             replace_active: [false; 2],
         };
         g.advance();
         g
+    }
+
+    /// Replace the random number generator's seed (tests and fuzzing).
+    pub fn reseed(&mut self, seed: u64) {
+        self.rng = ChaCha8Rng::seed_from_u64(seed);
     }
 
     /// The decision waiting for an answer, or `None` when the game is over.
@@ -405,6 +416,7 @@ impl Game {
             // end the turn if an attack finished.
             if let Phase::Main = self.phase {
                 let p = self.current;
+                self.replace_active[p as usize] = false;
                 if self.lost_active(p) {
                     continue;
                 }
@@ -421,6 +433,11 @@ impl Game {
                 if self.end_turn_pending {
                     self.end_turn_pending = false;
                     self.end_turn();
+                    continue;
+                }
+                if self.next_turn_pending {
+                    self.next_turn_pending = false;
+                    self.start_turn(1 - p);
                     continue;
                 }
             }
@@ -585,7 +602,63 @@ impl Game {
             self.outcome = Some(Outcome::Stopped);
             return;
         }
-        self.start_turn(1 - p);
+        self.checkup();
+        if self.outcome.is_none() {
+            self.next_turn_pending = true;
+        }
+    }
+
+    /// Pokémon Checkup between turns (rulebook p.14–15): Poisoned, Burned,
+    /// Asleep, Paralyzed, for both players; then Knock Outs.
+    fn checkup(&mut self) {
+        let cur = self.current;
+        for q in [cur, 1 - cur] {
+            let Some(a) = self.players[q as usize].active.as_ref() else {
+                continue;
+            };
+            let (c, id) = (a.cond, a.id);
+            let mut c2 = c;
+            if c.poisoned {
+                self.place_damage(q, id, 10);
+            }
+            if c.burned {
+                self.place_damage(q, id, 20);
+                if self.flip(q) {
+                    c2.burned = false;
+                }
+            }
+            if c.rotation == Rotation::Asleep && self.flip(q) {
+                c2.rotation = Rotation::Upright;
+            }
+            if c.rotation == Rotation::Paralyzed && q == cur && c.paralyzed_turn < self.turn {
+                c2.rotation = Rotation::Upright;
+            }
+            if let Some(a) = self.players[q as usize].active.as_mut() {
+                a.cond = c2;
+            }
+        }
+        self.check_knockouts();
+    }
+
+    /// Flip a coin for player `p`.
+    fn flip(&mut self, p: u8) -> bool {
+        let heads = self.rng.random_bool(0.5);
+        self.log.push(Event::CoinFlip { player: p, heads });
+        heads
+    }
+
+    /// Put `amount` damage on player `p`'s Pokémon `id`, with no Weakness or
+    /// Resistance (Confusion, Checkup).
+    fn place_damage(&mut self, p: u8, id: SlotId, amount: u16) {
+        if let Some(s) = self.players[p as usize].slot_mut(id) {
+            s.damage += amount;
+            self.log.push(Event::Damaged {
+                player: p,
+                slot: id,
+                amount,
+                turn: self.turn,
+            });
+        }
     }
 
     fn is_first_turn_of_first_player(&self, p: u8) -> bool {
@@ -689,12 +762,12 @@ impl Game {
             }
         }
         if let Some(a) = &pl.active {
-            if !pl.retreated && a.energy.len() >= self.retreat_cost(a) {
+            if !pl.retreated && !a.cond.immobile() && a.energy.len() >= self.retreat_cost(a) {
                 for b in &pl.bench {
                     out.push(Action::Retreat(b.id));
                 }
             }
-            if !self.is_first_turn_of_first_player(p) {
+            if !self.is_first_turn_of_first_player(p) && !a.cond.immobile() {
                 let prov = self.provided(a);
                 for (n, atk) in self.info(a.top()).attacks.iter().enumerate() {
                     if can_pay(&atk.cost, &prov) {
@@ -1056,6 +1129,7 @@ impl Game {
                     Cont::RetreatEnergy { to },
                 );
             }
+            Action::Attack(_) | Action::CopiedAttack(..) if self.confused_attack_fails(p) => {}
             Action::Attack(n) => {
                 let a = self.players[p as usize].active.as_ref().unwrap();
                 let (slot, top) = (a.id, a.top());
@@ -1069,6 +1143,29 @@ impl Game {
             }
             Action::EndTurn => self.end_turn(),
         }
+    }
+
+    /// A Confused Active Pokémon flips before attacking. On tails the attack
+    /// doesn't happen, it takes 30 damage, and the turn ends.
+    fn confused_attack_fails(&mut self, p: u8) -> bool {
+        let a = self.players[p as usize].active.as_ref().unwrap();
+        if a.cond.rotation != Rotation::Confused {
+            return false;
+        }
+        let id = a.id;
+        if self.flip(p) {
+            return false;
+        }
+        self.log.push(Event::ConfusedAttackFailed {
+            player: p,
+            slot: id,
+        });
+        self.place_damage(p, id, 30);
+        self.check_knockouts();
+        if self.outcome.is_none() {
+            self.end_turn_pending = true;
+        }
+        true
     }
 
     /// Attack `n` of card `top`, used by Pokémon `slot`.
@@ -1117,7 +1214,10 @@ impl Game {
             .iter()
             .position(|s| s.id == to)
             .expect("bench slot");
-        let new = std::mem::replace(&mut pl.bench[i], pl.active.take().unwrap());
+        let mut old = pl.active.take().unwrap();
+        // Going to the Bench removes Special Conditions.
+        old.cond = Conditions::default();
+        let new = std::mem::replace(&mut pl.bench[i], old);
         pl.active = Some(new);
         self.log.push(Event::BecameActive {
             player: p,
@@ -1148,6 +1248,8 @@ impl Game {
         let s = pl.slot_mut(slot).unwrap();
         s.stack.push(c);
         s.evolved_turn = turn;
+        // Evolving removes Special Conditions.
+        s.cond = Conditions::default();
         self.log.push(Event::Evolved {
             player: p,
             slot,
@@ -1345,6 +1447,7 @@ impl Game {
             evolved_turn: 0,
             abilities_used: 0,
             abilities_turn: 0,
+            cond: Conditions::default(),
         }
     }
 
@@ -2149,6 +2252,40 @@ impl Game {
             Step::SetDamage { amount, cond } => {
                 if cond.as_ref().is_none_or(|k| self.eval(&ctx, k)) {
                     self.ctxs[c].damage = *amount;
+                }
+                Flow::Next
+            }
+            Step::Inflict { condition, who } => {
+                for q in self.who_of(p, *who) {
+                    let turn = self.turn;
+                    let Some(a) = self.players[q as usize].active.as_mut() else {
+                        continue;
+                    };
+                    match condition {
+                        SpecialCondition::Asleep => a.cond.rotation = Rotation::Asleep,
+                        SpecialCondition::Confused => a.cond.rotation = Rotation::Confused,
+                        SpecialCondition::Paralyzed => {
+                            a.cond.rotation = Rotation::Paralyzed;
+                            a.cond.paralyzed_turn = turn;
+                        }
+                        SpecialCondition::Poisoned => a.cond.poisoned = true,
+                        SpecialCondition::Burned => a.cond.burned = true,
+                    }
+                    let slot = a.id;
+                    self.log.push(Event::Conditioned {
+                        player: q,
+                        slot,
+                        condition: *condition,
+                    });
+                }
+                Flow::Next
+            }
+            Step::Recover => {
+                let Some(target) = ctx.attach_target else {
+                    return Flow::Fail("recover without a target".into());
+                };
+                if let Some(s) = self.players[p as usize].slot_mut(target) {
+                    s.cond = Conditions::default();
                 }
                 Flow::Next
             }

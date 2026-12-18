@@ -13,4 +13,4 @@ steps = [{ todo = { note = "Move up to 3 damage counters from 1 of your Pokémon
 
 [[attacks]]
 name = "Mind Bend"
-steps = [{ todo = { note = "Opponent's Active Pokémon is now Confused", needs = "opponent" } }]
+steps = [{ inflict = { condition = "confused", who = "opponent" } }]

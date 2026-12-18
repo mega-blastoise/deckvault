@@ -9,4 +9,4 @@ pub use catalog::{CardIdx, Catalog, Coverage};
 pub use game::{
     can_pay, Action, Constraint, Decision, Game, Observation, Opt, Options, Outcome, Prompt, Prov,
 };
-pub use state::{Event, Inst, Slot, SlotId};
+pub use state::{Conditions, Event, Inst, Rotation, Slot, SlotId};
