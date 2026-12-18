@@ -1,0 +1,7 @@
+name = "Legendary Pyroduct"
+text = '''
+Evolution Pokémon in play (both yours and your opponent's) have no Abilities.'''
+status = "provisional"
+continuous = ["no_abilities_for_evolution"]
+
+[play]

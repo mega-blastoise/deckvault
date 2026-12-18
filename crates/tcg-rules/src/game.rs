@@ -29,6 +29,8 @@ pub enum Action {
     AttachTool(Inst, SlotId),
     AttachEnergy(Inst, SlotId),
     UseAbility(SlotId, u8),
+    /// Use an Ability of a card in your hand (Excited Dive).
+    UseHandAbility(Inst, u8),
     Retreat(SlotId),
     Attack(u8),
     /// Use attack `n` of a Benched Pokémon (Mew ex's Memory Helix).
@@ -176,6 +178,8 @@ struct Ctx {
     selection: Vec<Inst>,
     last_moved: usize,
     attach_target: Option<SlotId>,
+    /// The card in hand whose Ability is being used (Excited Dive).
+    hand_card: Option<Inst>,
     damage: u16,
     /// The attack's damage to the Defending Pokémon has been placed.
     damage_done: bool,
@@ -806,6 +810,9 @@ impl Game {
             }
         }
         for s in &slots {
+            if self.no_abilities(s) {
+                continue;
+            }
             let top = self.idx(s.top());
             if let Some(def) = &self.cat.get(top).def {
                 for (n, a) in def.abilities.iter().enumerate() {
@@ -840,6 +847,30 @@ impl Game {
                     {
                         out.push(Action::UseAbility(s.id, n as u8));
                     }
+                }
+            }
+        }
+        let mut seen_hand: Vec<CardIdx> = Vec::new();
+        for &c in &pl.hand {
+            let ci = self.idx(c);
+            if seen_hand.contains(&ci) {
+                continue;
+            }
+            seen_hand.push(ci);
+            let Some(def) = &self.cat.get(ci).def else {
+                continue;
+            };
+            for (n, a) in def.abilities.iter().enumerate() {
+                if a.trigger != Trigger::FromHand || pl.bench.len() >= self.bench_limit(p) {
+                    continue;
+                }
+                let ctx = Ctx {
+                    player: p,
+                    source: Some(ci),
+                    ..Default::default()
+                };
+                if a.requires.iter().all(|r| self.eval(&ctx, r)) {
+                    out.push(Action::UseHandAbility(c, n as u8));
                 }
             }
         }
@@ -1024,7 +1055,7 @@ impl Game {
     /// Continuous effects acting on a Pokémon: its own (from Abilities) and
     /// those of its Tool.
     fn continuous<'a>(&'a self, s: &'a Slot) -> impl Iterator<Item = &'a Continuous> + 'a {
-        [Some(s.top()), s.tool]
+        [Some(s.top()).filter(|_| !self.no_abilities(s)), s.tool]
             .into_iter()
             .flatten()
             .chain(s.energy.iter().copied())
@@ -1252,6 +1283,27 @@ impl Game {
                 }
             }
             Action::UseAbility(slot, n) => self.use_ability(p, slot, n),
+            Action::UseHandAbility(card, n) => {
+                let a = self
+                    .cat
+                    .ability(self.idx(card), n as usize)
+                    .unwrap()
+                    .clone();
+                let c = self.ctxs.len();
+                self.ctxs.push(Ctx {
+                    player: p,
+                    source: Some(self.idx(card)),
+                    hand_card: Some(card),
+                    ..Default::default()
+                });
+                self.frames.push(Frame {
+                    steps: a.steps.clone(),
+                    pc: 0,
+                    ctx: c,
+                    root: true,
+                    done: Done::Nothing,
+                });
+            }
             Action::Retreat(to) => {
                 self.players[p as usize].retreated = true;
                 let a = self.players[p as usize].active.as_ref().unwrap();
@@ -1430,10 +1482,10 @@ impl Game {
         let used = a.once_per_turn
             && s.abilities_turn == self.turn
             && s.abilities_used & (1 << q.ability) != 0;
-        let blocked = a
-            .limit_group
-            .as_ref()
-            .is_some_and(|g| pl.groups_used.contains(g));
+        let blocked = self.no_abilities(s)
+            || a.limit_group
+                .as_ref()
+                .is_some_and(|g| pl.groups_used.contains(g));
         let ctx = Ctx {
             player: q.player,
             this: Some(q.slot),
@@ -1929,6 +1981,51 @@ impl Game {
         })
     }
 
+    /// The Pokémon has no Abilities: Legendary Pyroduct for Evolution
+    /// Pokémon, an opponent's or your own Active Initialization for Pokémon
+    /// with a Rule Box (except Future Pokémon).
+    pub fn no_abilities(&self, s: &Slot) -> bool {
+        let info = self.info(s.top());
+        let has = |c: Inst, f: fn(&Continuous) -> bool| {
+            self.info(c)
+                .def
+                .as_ref()
+                .is_some_and(|d| d.continuous.iter().any(f))
+        };
+        let evolution = matches!(info.stage(), Some(Stage::Stage1 | Stage::Stage2));
+        if evolution
+            && self
+                .stadium
+                .is_some_and(|st| has(st, |c| matches!(c, Continuous::NoAbilitiesForEvolution)))
+        {
+            return true;
+        }
+        info.rule_box
+            && !info.future
+            && self
+                .players
+                .iter()
+                .filter_map(|pl| pl.active.as_ref())
+                .any(|a| {
+                    has(a.top(), |c| {
+                        matches!(c, Continuous::NoRuleBoxAbilitiesWhileActive)
+                    })
+                })
+    }
+
+    /// Blowtorch: the Pokémon Tools and Special Energy attached to player
+    /// `q`'s Pokémon.
+    fn blowtorch_targets(&self, q: u8) -> Vec<Inst> {
+        self.players[q as usize]
+            .slots()
+            .flat_map(|s| s.tool.into_iter().chain(s.energy.iter().copied()))
+            .filter(|&x| {
+                let i = self.info(x);
+                i.kind == Kind::Trainer(TrainerKind::Tool) || !i.basic_energy()
+            })
+            .collect()
+    }
+
     /// A Pokémon in play has Damp.
     fn damp_in_play(&self) -> bool {
         self.players
@@ -2317,6 +2414,12 @@ impl Game {
     fn eval(&self, ctx: &Ctx, cond: &Cond) -> bool {
         let p = ctx.player as usize;
         match cond {
+            Cond::InPlay { filter } => self.players[p]
+                .slots()
+                .any(|s| self.cat.matches(self.idx(s.top()), filter)),
+            Cond::ToolSpecialEnergyOrStadium => {
+                self.stadium.is_some() || !self.blowtorch_targets(1 - ctx.player).is_empty()
+            }
             Cond::PrizesRemaining { who, eq, at_most } => {
                 let q = if *who == Who::Opponent { 1 - p } else { p };
                 let n = self.players[q].prizes.len() as u8;
@@ -2425,6 +2528,12 @@ impl Game {
             Target::YourStage2 => pl
                 .slots()
                 .filter(|s| self.info(s.top()).stage() == Some(Stage::Stage2))
+                .map(|s| s.id)
+                .collect(),
+            Target::YourBenchedEthans => pl
+                .bench
+                .iter()
+                .filter(|s| self.info(s.top()).name.starts_with("Ethan's "))
                 .map(|s| s.id)
                 .collect(),
         }
@@ -3141,6 +3250,24 @@ impl Game {
                 }
                 self.ask_yes_no(c, Prompt::ShuffleEnergy)
             }
+            Step::MoveEnergy {
+                from_this: true, ..
+            } => {
+                let Some(from) = ctx.this else {
+                    return Flow::Next;
+                };
+                let pl = &self.players[p as usize];
+                let energy = pl.slot(from).map(|s| s.energy.clone()).unwrap_or_default();
+                if energy.is_empty() || pl.bench.is_empty() {
+                    return Flow::Next;
+                }
+                let st = StepState {
+                    slot: Some(from),
+                    stage: 1,
+                    ..Default::default()
+                };
+                Flow::Ask(self.card_decision(c, Prompt::Pick, &energy, 1, 1), st)
+            }
             Step::MoveEnergy { basic, to_this, .. } => {
                 let ok = |g: &Self, e: Inst| !*basic || g.info(e).basic_energy();
                 if *to_this {
@@ -3171,6 +3298,44 @@ impl Game {
                     return Flow::Next;
                 }
                 self.ask_slot(c, Prompt::EnergySource, &sources, StepState::default())
+            }
+            Step::BenchThisFromHand => {
+                let Some(card) = ctx.hand_card else {
+                    return Flow::Next;
+                };
+                let pl = &self.players[p as usize];
+                if !pl.hand.contains(&card) || pl.bench.len() >= self.bench_limit(p) {
+                    return Flow::Next;
+                }
+                self.players[p as usize].hand.retain(|&x| x != card);
+                let slot = self.new_slot(card, self.turn);
+                let id = slot.id;
+                self.players[p as usize].bench.push(slot);
+                self.benched_during_turn(p, id);
+                self.log.push(Event::PutInPlay {
+                    player: p,
+                    slot: id,
+                    card: self.idx(card),
+                });
+                Flow::Next
+            }
+            Step::HealEach { amount } => {
+                let pl = &mut self.players[p as usize];
+                for s in pl.active.iter_mut().chain(pl.bench.iter_mut()) {
+                    s.damage = s.damage.saturating_sub(*amount);
+                }
+                Flow::Next
+            }
+            Step::DiscardOpponentToolEnergyOrStadium => {
+                let mut cands = self.blowtorch_targets(1 - p);
+                cands.extend(self.stadium);
+                if cands.is_empty() {
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    self.card_decision(c, Prompt::Pick, &cands, 1, 1),
+                    StepState::default(),
+                )
             }
             Step::HealAllLowHp { max_remaining } => {
                 let slots: Vec<SlotId> = self.players[p as usize]
@@ -3462,6 +3627,33 @@ impl Game {
                     Flow::Next
                 }
             },
+            Step::DiscardOpponentToolEnergyOrStadium => {
+                let Some(&x) = cards.first() else {
+                    return Flow::Next;
+                };
+                if self.stadium == Some(x) {
+                    self.stadium = None;
+                    let owner = self.cards[x as usize].1 as usize;
+                    self.players[owner].discard.push(x);
+                    self.trim_benches();
+                    return Flow::Next;
+                }
+                let q = 1 - p as usize;
+                let ids: Vec<SlotId> = self.players[q].slots().map(|s| s.id).collect();
+                for id in ids {
+                    let s = self.players[q].slot_mut(id).unwrap();
+                    if s.tool == Some(x) {
+                        s.tool = None;
+                    } else if let Some(i) = s.energy.iter().position(|&e| e == x) {
+                        s.energy.remove(i);
+                    } else {
+                        continue;
+                    }
+                    self.players[q].discard.push(x);
+                    break;
+                }
+                Flow::Next
+            }
             Step::DiscardStadium => {
                 if chosen[0] == Opt::Yes {
                     if let Some(st) = self.stadium.take() {

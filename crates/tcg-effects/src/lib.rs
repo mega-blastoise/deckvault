@@ -125,6 +125,12 @@ pub enum Continuous {
     /// Pokémon can evolve into `pokemon_type` Pokémon the turn they're
     /// played, except during that player's first turn.
     EvolveSameTurn { pokemon_type: EnergyType },
+    /// Legendary Pyroduct (on a Stadium): Evolution Pokémon in play (both
+    /// players') have no Abilities.
+    NoAbilitiesForEvolution,
+    /// Initialization: while this Pokémon is Active, Pokémon with a Rule Box
+    /// in play (both players') have no Abilities, except Future Pokémon.
+    NoRuleBoxAbilitiesWhileActive,
     /// Not yet implemented.
     Todo {
         note: String,
@@ -232,6 +238,9 @@ pub enum Trigger {
     OnPlayToBench,
     /// Offered once when the card is played from hand to evolve a Pokémon.
     OnEvolveFromHand,
+    /// Used from the main phase while the card is in your hand (Excited
+    /// Dive).
+    FromHand,
     /// Always on. Answered through continuous-effect queries; not yet in the spike.
     Passive,
 }
@@ -475,6 +484,9 @@ pub enum Step {
         basic: bool,
         #[serde(default)]
         to_this: bool,
+        /// From this Pokémon to 1 of your Benched Pokémon (Volt Cyclone).
+        #[serde(default)]
+        from_this: bool,
         #[serde(default)]
         any_amount: bool,
     },
@@ -541,6 +553,15 @@ pub enum Step {
         #[serde(default)]
         that_pokemon: bool,
     },
+    /// Put the card whose hand Ability is being used onto your Bench.
+    BenchThisFromHand,
+    /// "Heal `amount` damage from each of your Pokémon."
+    HealEach {
+        amount: u16,
+    },
+    /// Blowtorch: discard a Pokémon Tool or Special Energy from 1 of your
+    /// opponent's Pokémon, or a Stadium in play.
+    DiscardOpponentToolEnergyOrStadium,
     /// "This Pokémon also does `amount` damage to itself."
     DamageThis {
         amount: u16,
@@ -864,6 +885,8 @@ pub enum Target {
     YourActive,
     /// One of your Stage 2 Pokémon.
     YourStage2,
+    /// One of your Benched Ethan's Pokémon.
+    YourBenchedEthans,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -897,6 +920,13 @@ pub struct Pick {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Cond {
+    /// You have a Pokémon in play matching `filter`.
+    InPlay {
+        filter: Filter,
+    },
+    /// Your opponent has a Pokémon Tool or Special Energy attached, or a
+    /// Stadium is in play (Blowtorch).
+    ToolSpecialEnergyOrStadium,
     PrizesRemaining {
         #[serde(default)]
         who: Who,

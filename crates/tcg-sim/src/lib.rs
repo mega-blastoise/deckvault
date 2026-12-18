@@ -273,6 +273,8 @@ impl Goldfish {
                 }
             }
             Action::PlayBasic(c) => 40 + Self::want(obs, c).max(0) / 2,
+            // Excited Dive and the like: a free Pokémon onto the Bench.
+            Action::UseHandAbility(c, _) => 45 + Self::want(obs, c).max(0) / 2,
             Action::AttachEnergy(e, slot) => {
                 let s = obs.slot(me, slot)?;
                 let gain = if Self::gains_attack(obs, s, e) { 25 } else { 0 };
@@ -891,6 +893,7 @@ fn describe(g: &Game, o: &Opt) -> String {
             Action::AttachTool(c, s) => format!("attach {} to {}", card(c), slot(s)),
             Action::AttachEnergy(c, s) => format!("attach {} to {}", card(c), slot(s)),
             Action::UseAbility(s, n) => format!("use ability {n} of {}", slot(s)),
+            Action::UseHandAbility(c, n) => format!("use ability {n} of {} in hand", card(c)),
             Action::Retreat(s) => format!("retreat into {}", slot(s)),
             Action::Attack(n) => {
                 let a = g.players[0].active.as_ref().map(|s| s.top());

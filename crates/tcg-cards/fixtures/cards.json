@@ -6644,5 +6644,296 @@
 "number": "171",
 "weaknesses": [],
 "resistances": []
+},
+{
+"id": "me6-90",
+"name": "Adventure Lantern",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for a Basic Fire Energy card and a Basic Lightning Energy card, reveal them, and put them into your hand. Then, shuffle your deck."
+],
+"regulationMark": "J",
+"setId": "me6",
+"number": "90",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "me2-86",
+"name": "Blowtorch",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if you discard a Basic Fire Energy card from your hand.  Discard a Pokémon Tool or Special Energy card from 1 of your opponent's Pokémon, or discard a Stadium in play.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "86",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "me2pt5-26",
+"name": "Ethan's Ho-Oh ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 230,
+"types": [
+"Fire"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Golden Flame",
+"text": "Once during your turn, you may attach up to 2 Basic Fire Energy cards from your hand to 1 of your Benched Ethan's Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Fire",
+"Fire",
+"Fire",
+"Fire"
+],
+"damage": "160",
+"name": "Shining Feathers",
+"text": "Heal 50 damage from each of your Pokémon."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "26",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv6-77",
+"name": "Iron Thorns ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex",
+"Future"
+],
+"hp": 230,
+"types": [
+"Lightning"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 4,
+"abilities": [
+{
+"name": "Initialization",
+"text": "As long as this Pokémon is in the Active Spot, Pokémon with a Rule Box in play (both yours and your opponent's) have no Abilities, except for Future Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Lightning",
+"Colorless",
+"Colorless"
+],
+"damage": "140",
+"name": "Volt Cyclone",
+"text": "Move an Energy from this Pokémon to 1 of your Benched Pokémon."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "77",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "me6-94",
+"name": "Legendary Pyroduct",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Evolution Pokémon in play (both yours and your opponent's) have no Abilities."
+],
+"regulationMark": "J",
+"setId": "me6",
+"number": "94",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "me6-84",
+"name": "Mega Rayquaza ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"MEGA",
+"ex"
+],
+"hp": 280,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Ruler's Roar",
+"text": "Once during your turn, when you play this Pokémon from your hand onto your Bench, you may use this Ability. Look at the top 4 cards of your deck and attach a Basic Energy card you find there to this Pokémon. Shuffle the other cards and put them on the bottom of your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Fire",
+"Lightning",
+"Colorless"
+],
+"damage": "50×",
+"name": "Storm Emerald",
+"text": "This attack does 50 damage for each Fire Energy and each Lightning Energy attached to all of your Pokémon."
+}
+],
+"rules": [
+"Mega Evolution ex Rule: When your Mega Evolution Pokémon ex is Knocked Out, your opponent takes 3 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me6",
+"number": "84",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
+},
+{
+"id": "me6-88",
+"name": "Talonflame ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2",
+"ex"
+],
+"hp": 280,
+"types": [
+"Colorless"
+],
+"evolvesFrom": "Fletchinder",
+"convertedRetreatCost": null,
+"abilities": [
+{
+"name": "Excited Dive",
+"text": "Once during your turn, if this Pokémon is in your hand, and if you have any Colorless Mega Evolution Pokémon ex in play, you may use this Ability. Put this Pokémon onto your Bench.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "150",
+"name": "Talon Hunt",
+"text": "You may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me6",
+"number": "88",
+"weaknesses": [
+{
+"type": "Lightning",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
+},
+{
+"id": "sve-2",
+"name": "Basic Fire Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "sve",
+"number": "2",
+"weaknesses": [],
+"resistances": []
 }
 ]

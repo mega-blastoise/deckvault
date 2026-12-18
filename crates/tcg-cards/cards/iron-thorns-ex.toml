@@ -1,0 +1,11 @@
+name = "Iron Thorns ex"
+text = '''
+Ability Initialization: As long as this Pokémon is in the Active Spot, Pokémon with a Rule Box in play (both yours and your opponent's) have no Abilities, except for Future Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)
+Attack Volt Cyclone [Lightning,Colorless,Colorless] 140: Move an Energy from this Pokémon to 1 of your Benched Pokémon.'''
+status = "provisional"
+
+continuous = ["no_rule_box_abilities_while_active"]
+
+[[attacks]]
+name = "Volt Cyclone"
+steps = [{ move_energy = { from_this = true } }]
