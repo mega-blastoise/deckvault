@@ -1,0 +1,11 @@
+name = "Iron Crown ex"
+text = '''
+Ability Cobalt Command: Attacks used by your Future Pokémon, except any Iron Crown ex, do 20 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).
+Attack Twin Shotels [Psychic,Colorless,Colorless] : This attack does 50 damage to 2 of your opponent's Pokémon. This attack's damage isn't affected by Weakness or Resistance, or by any effects on those Pokémon.'''
+status = "provisional"
+
+continuous = [{ todo = { note = "Cobalt Command: +20 for your other Future Pokémon" } }]
+
+[[attacks]]
+name = "Twin Shotels"
+steps = ["ignore_defender_effects", { damage_opponent_pokemon = { amount = 50, count = 2 } }]

@@ -887,6 +887,8 @@ pub enum Target {
     YourStage2,
     /// One of your Benched Ethan's Pokémon.
     YourBenchedEthans,
+    /// One of your Benched Colorless Pokémon.
+    YourBenchedColorless,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -927,6 +929,9 @@ pub enum Cond {
     /// Your opponent has a Pokémon Tool or Special Energy attached, or a
     /// Stadium is in play (Blowtorch).
     ToolSpecialEnergyOrStadium,
+    /// One of your Pokémon in play is the same type as one of your
+    /// opponent's (Love Resonance).
+    SharesTypeWithOpponent,
     PrizesRemaining {
         #[serde(default)]
         who: Who,
@@ -1007,6 +1012,9 @@ pub struct Filter {
     /// Mega Evolution Pokémon.
     #[serde(default)]
     pub mega: Option<bool>,
+    /// Tera Pokémon.
+    #[serde(default)]
+    pub tera: Option<bool>,
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]

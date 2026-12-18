@@ -1,0 +1,9 @@
+name = "Enamorus"
+text = '''
+Attack Heart Sign [Colorless] 30:
+Attack Love Resonance [Psychic,Colorless,Colorless] 80+: If any of your Pokémon in play are the same type as any of your opponent's Pokémon in play, this attack does 120 more damage.'''
+status = "provisional"
+
+[[attacks]]
+name = "Love Resonance"
+steps = [{ add_damage = { amount = 120, if = "shares_type_with_opponent" } }]

@@ -1,0 +1,13 @@
+name = "Glass Trumpet"
+text = '''
+You can use this card only if you have any Tera Pokémon in play. Choose up to 2 of your Benched Colorless Pokémon and attach a Basic Energy card from your discard pile to each of them.'''
+status = "provisional"
+
+# Two attach steps, one Energy each. Approximation: the rules want 2
+# different Pokémon; the second step may pick the first one again.
+[play]
+requires = [{ in_play = { filter = { tera = true } } }]
+steps = [
+  { attach = { from = "discard", filter = { basic_energy = true }, max = 1, up_to = true, to = "your_benched_colorless" } },
+  { attach = { from = "discard", filter = { basic_energy = true }, max = 1, up_to = true, to = "your_benched_colorless" } },
+]

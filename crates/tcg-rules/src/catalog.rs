@@ -459,6 +459,7 @@ impl Catalog {
             && f.rule_box.is_none_or(|r| c.rule_box == r)
             && f.ex.is_none_or(|e| c.ex == e)
             && f.mega.is_none_or(|m| c.mega == m)
+            && f.tera.is_none_or(|t| c.tera == t)
             && f.name.as_ref().is_none_or(|n| &c.name == n);
         ok && (f.any_of.is_empty() || f.any_of.iter().any(|g| self.matches(i, g)))
     }
