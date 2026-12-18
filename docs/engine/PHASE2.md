@@ -93,6 +93,33 @@ as Prism Energy on a Basic Pokémon, counts) and `knocked_out_last_turn`.
 Cards: Dragapult ex, Fezandipiti ex (new); Munkidori's Adrena-Brain,
 Shaymin's Flower Curtain and Battle Cage (no longer placeholders).
 
-Not yet: effects on the Defending Pokémon (step 5: Crustle, Genesect ex's
-Protect Charge), Ability-blocking (Psyduck's Damp), and counters on your
-own Pokémon from effects (Risky Ruins).
+Not yet: effects on the Defending Pokémon (step 5), Ability-blocking
+(Psyduck's Damp), and counters on your own Pokémon from effects (see
+slice 4 for the last two that landed).
+
+## Slice 4: the Dragapult ex list
+
+Every card in `fixtures/decks/dragapult-ex.txt` now has a definition.
+
+- **Effects through the opponent's next turn** (`next_turn`): Item lock
+  (Budew's Itchy Pollen), "prevent all damage from and effects of attacks
+  done to this Pokémon" (Dunsparce's Dig), and "takes N less damage" after
+  Weakness and Resistance (Genesect ex's Protect Charge, damage step 5).
+  They apply during the next game turn only. Effects on a Pokémon end
+  when it goes to the Bench or evolves (rulebook p.9).
+- **Item lock** does not stop Pokémon Tools, Supporters or Stadiums: the
+  2026 rulebook lists Tools as their own Trainer type ("You can play as
+  many Item and Pokémon Tool cards as you like").
+- **Prevented effects of attacks** cover damage, damage counters, Special
+  Conditions and Energy removal from attacks.
+- **Coin flips in effects** (`flip { heads, tails }`): Crushing Hammer, Dig.
+- **Boss's Orders** (`switch { who = "opponent" }`): you choose 1 of the
+  opponent's Benched Pokémon. It can't be played if they have none.
+- **Energy removal** (`discard_opponent_energy`): you choose the Pokémon
+  and the Energy.
+- **Risky Ruins**: a Basic non-Darkness Pokémon put onto its owner's Bench
+  during their turn, by playing it or by an effect such as Buddy-Buddy
+  Poffin, takes 2 damage counters.
+- **Rosa's Encouragement** (`more_prizes_than_opponent`, Stage 2 target),
+  **Unfair Stamp** (`knocked_out_last_turn`), **Meowth ex's Tuck Tail**
+  (`put_this_into_hand`, after the attack's damage).

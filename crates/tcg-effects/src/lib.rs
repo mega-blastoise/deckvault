@@ -68,6 +68,17 @@ pub enum Continuous {
     /// Shaymin's Flower Curtain: prevent attack damage from the opponent's
     /// Pokémon to your Benched Pokémon that don't have a Rule Box.
     ProtectBenchedWithoutRuleBox,
+    /// Stadium (Risky Ruins): whenever a player puts a Basic Pokémon onto
+    /// their Bench during their turn, place `n` damage counters on it,
+    /// unless it is of type `except`.
+    CountersOnBenchedBasics {
+        n: u8,
+        #[serde(default)]
+        except: Option<EnergyType>,
+    },
+    /// Prevent all damage done to this Pokémon by attacks from the
+    /// opponent's Pokémon ex (Crustle).
+    PreventDamageFromEx,
     /// Not yet implemented.
     Todo {
         note: String,
@@ -328,6 +339,23 @@ pub enum Step {
     MoveCounters {
         max: u8,
     },
+    /// Flip a coin and run `heads` or `tails`.
+    Flip {
+        #[serde(default = "no_steps")]
+        heads: Steps,
+        #[serde(default = "no_steps")]
+        tails: Steps,
+    },
+    /// Discard `n` Energy from 1 of your opponent's Pokémon (you choose).
+    DiscardOpponentEnergy {
+        n: u8,
+    },
+    /// An effect that lasts through your opponent's next turn.
+    NextTurn {
+        effect: NextTurnEffect,
+    },
+    /// Put the Pokémon using this and all attached cards into your hand.
+    PutThisIntoHand,
     /// `who`'s Active Pokémon is now affected by a Special Condition.
     Inflict {
         condition: SpecialCondition,
@@ -427,12 +455,18 @@ impl Step {
     pub fn walk<'a>(steps: &'a [Step], out: &mut Vec<&'a Step>) {
         for s in steps {
             out.push(s);
-            if let Step::If {
-                then, otherwise, ..
-            } = s
-            {
-                Step::walk(then, out);
-                Step::walk(otherwise, out);
+            match s {
+                Step::If {
+                    then, otherwise, ..
+                } => {
+                    Step::walk(then, out);
+                    Step::walk(otherwise, out);
+                }
+                Step::Flip { heads, tails } => {
+                    Step::walk(heads, out);
+                    Step::walk(tails, out);
+                }
+                _ => {}
             }
         }
     }
@@ -537,6 +571,19 @@ pub enum Who {
     Each,
 }
 
+/// What `next_turn` does during the opponent's next turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NextTurnEffect {
+    /// "they can't play any Item cards from their hand"
+    OpponentCantPlayItems,
+    /// "prevent all damage from and effects of attacks done to this Pokémon"
+    ThisPreventAttacks,
+    /// "this Pokémon takes `amount` less damage from attacks (after
+    /// applying Weakness and Resistance)"
+    ThisTakesLess { amount: u16 },
+}
+
 /// Where `place_counters` puts damage counters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -590,6 +637,8 @@ pub enum Target {
     YourPokemon,
     YourBenched,
     YourActive,
+    /// One of your Stage 2 Pokémon.
+    YourStage2,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -662,6 +711,8 @@ pub enum Cond {
     },
     /// Any of your Pokémon were Knocked Out during your opponent's last turn.
     KnockedOutLastTurn,
+    /// You have more Prize cards remaining than your opponent.
+    MorePrizesThanOpponent,
     Not(Box<Cond>),
 }
 

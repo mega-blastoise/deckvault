@@ -15,7 +15,8 @@ use rand_chacha::ChaCha8Rng;
 use std::sync::Arc;
 use tcg_effects::{
     Amount, Cond, Continuous, Count, CounterTarget, Dest, Distinct, EnergyType, Filter, Max, Needs,
-    Provides, Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind, Trigger, Who, Zone,
+    NextTurnEffect, Provides, Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind,
+    Trigger, Who, Zone,
 };
 
 // ───────────────────────────── decisions ─────────────────────────────
@@ -68,6 +69,8 @@ pub enum Prompt {
     CounterSource,
     /// How many damage counters to move (`Opt::Mode(n)`).
     CounterCount,
+    /// Which of the opponent's Pokémon to discard Energy from.
+    EnergyHolder,
     Mode,
     UseTriggered,
     RetreatEnergy,
@@ -245,6 +248,17 @@ pub struct Game {
     next_turn_pending: bool,
     /// Players who must choose a new Active Pokémon after a Knock Out.
     replace_active: [bool; 2],
+    /// Effects lasting through a coming turn.
+    pub lingering: Vec<Lingering>,
+}
+
+/// An effect that applies during game turn `turn` ("during your opponent's
+/// next turn"), to Pokémon `slot` if set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lingering {
+    pub effect: NextTurnEffect,
+    pub turn: u16,
+    pub slot: Option<SlotId>,
 }
 
 const MAX_ACTIONS_PER_TURN: u32 = 400;
@@ -319,6 +333,7 @@ impl Game {
             end_turn_pending: false,
             next_turn_pending: false,
             replace_active: [false; 2],
+            lingering: Vec::new(),
         };
         g.advance();
         g
@@ -370,6 +385,7 @@ impl Game {
             end_turn_pending: false,
             next_turn_pending: false,
             replace_active: [false; 2],
+            lingering: Vec::new(),
         };
         g.advance();
         g
@@ -595,6 +611,8 @@ impl Game {
 
     fn start_turn(&mut self, p: u8) {
         self.turn += 1;
+        let turn = self.turn;
+        self.lingering.retain(|l| l.turn >= turn);
         self.current = p;
         self.actions_this_turn = 0;
         self.turn_log_start = self.log.len();
@@ -828,6 +846,11 @@ impl Game {
             return false;
         };
         let Some(play) = &def.play else { return false };
+        if self.info(c).kind == Kind::Trainer(TrainerKind::Item)
+            && self.lingers(NextTurnEffect::OpponentCantPlayItems, None)
+        {
+            return false;
+        }
         let ctx = Ctx {
             player: p,
             source: Some(self.idx(c)),
@@ -859,6 +882,9 @@ impl Game {
                 who: Who::You,
                 may: false,
             }) => !self.players[p as usize].bench.is_empty(),
+            Some(Step::Switch {
+                who: Who::Opponent, ..
+            }) if !self.opts.goldfish => !self.players[1 - p as usize].bench.is_empty(),
             Some(Step::MoveCounters { .. }) => {
                 self.players[p as usize].slots().any(|s| s.damage > 0)
                     && self.players[1 - p as usize].active.is_some()
@@ -1086,6 +1112,7 @@ impl Game {
                 let slot = self.new_slot(c, self.turn);
                 let id = slot.id;
                 self.players[p as usize].bench.push(slot);
+                self.benched_during_turn(p, id);
                 self.log.push(Event::PutInPlay {
                     player: p,
                     slot: id,
@@ -1246,8 +1273,11 @@ impl Game {
             .position(|s| s.id == to)
             .expect("bench slot");
         let mut old = pl.active.take().unwrap();
-        // Going to the Bench removes Special Conditions.
+        // Going to the Bench removes Special Conditions and effects of attacks.
         old.cond = Conditions::default();
+        let old_id = old.id;
+        self.lingering.retain(|l| l.slot != Some(old_id));
+        let pl = &mut self.players[p as usize];
         let new = std::mem::replace(&mut pl.bench[i], old);
         pl.active = Some(new);
         self.log.push(Event::BecameActive {
@@ -1279,8 +1309,9 @@ impl Game {
         let s = pl.slot_mut(slot).unwrap();
         s.stack.push(c);
         s.evolved_turn = turn;
-        // Evolving removes Special Conditions.
+        // Evolving removes Special Conditions and effects of attacks.
         s.cond = Conditions::default();
+        self.lingering.retain(|l| l.slot != Some(slot));
         self.log.push(Event::Evolved {
             player: p,
             slot,
@@ -1626,6 +1657,26 @@ impl Game {
             return;
         };
         let dinfo = self.info(def.top());
+        if self.lingers(NextTurnEffect::ThisPreventAttacks, Some(target)) {
+            return;
+        }
+        let attacker_ex = self.players[p as usize]
+            .slots()
+            .find(|s| s.id == attacker)
+            .is_some_and(|s| self.info(s.top()).ex);
+        if attacker_ex && self.has_continuous(def, |c| matches!(c, Continuous::PreventDamageFromEx))
+        {
+            return;
+        }
+        let less = self
+            .lingering
+            .iter()
+            .filter(|l| l.turn == self.turn && l.slot == Some(target))
+            .map(|l| match l.effect {
+                NextTurnEffect::ThisTakesLess { amount } => i32::from(amount),
+                _ => 0,
+            })
+            .sum::<i32>();
         let mut d = i32::from(damage);
         if active {
             let atype = self.players[p as usize]
@@ -1651,7 +1702,8 @@ impl Game {
                 return;
             }
         }
-        // Step 5, effects on the Defending Pokémon: none implemented yet.
+        // Step 5: effects on the Defending Pokémon.
+        d -= less;
         if d <= 0 {
             return;
         }
@@ -1679,8 +1731,46 @@ impl Game {
     /// Put damage counters from player `p`'s effect on the opponent's Pokémon.
     fn opponent_counters(&mut self, p: u8, id: SlotId, amount: u16) {
         let o = 1 - p;
-        if !self.counters_blocked(o, id) {
-            self.place_damage(o, id, amount);
+        let attack = self.ctxs.last().is_some_and(|c| c.is_attack);
+        if self.counters_blocked(o, id) || (attack && self.attack_effects_blocked(id)) {
+            return;
+        }
+        self.place_damage(o, id, amount);
+    }
+
+    /// An effect of `effect` is active this turn (for Pokémon `slot`, if given).
+    fn lingers(&self, effect: NextTurnEffect, slot: Option<SlotId>) -> bool {
+        self.lingering.iter().any(|l| {
+            l.turn == self.turn && l.effect == effect && (slot.is_none() || l.slot == slot)
+        })
+    }
+
+    /// Effects of attacks done to Pokémon `id` are prevented.
+    fn attack_effects_blocked(&self, id: SlotId) -> bool {
+        self.lingers(NextTurnEffect::ThisPreventAttacks, Some(id))
+    }
+
+    /// Risky Ruins: a Basic Pokémon put onto its owner's Bench during their
+    /// turn may take damage counters.
+    fn benched_during_turn(&mut self, p: u8, id: SlotId) {
+        if !matches!(self.phase, Phase::Main) || self.current != p {
+            return;
+        }
+        let Some(st) = self.stadium else { return };
+        let Some(def) = self.info(st).def.clone() else {
+            return;
+        };
+        for c in def.continuous.iter() {
+            if let Continuous::CountersOnBenchedBasics { n, except } = c {
+                let Some(s) = self.players[p as usize].slot(id) else {
+                    return;
+                };
+                let info = self.info(s.top());
+                if info.is_basic_pokemon() && (except.is_none() || info.ptype != *except) {
+                    self.place_damage(p, id, u16::from(*n) * 10);
+                    self.check_knockouts();
+                }
+            }
         }
     }
 
@@ -1838,6 +1928,7 @@ impl Game {
                     let slot = self.new_slot(x, self.turn);
                     let id = slot.id;
                     self.players[p as usize].bench.push(slot);
+                    self.benched_during_turn(p, id);
                     self.log.push(Event::PutInPlay {
                         player: p,
                         slot: id,
@@ -1958,6 +2049,9 @@ impl Game {
                         .iter()
                         .any(|&v| v == Prov::Type(*energy_type) || v == Prov::Any)
                 }),
+            Cond::MorePrizesThanOpponent => {
+                self.players[p].prizes.len() > self.players[1 - p].prizes.len()
+            }
             Cond::KnockedOutLastTurn => self.log.iter().rev().any(|e| {
                 matches!(e, Event::KnockedOut { player, turn, .. }
                     if *player as usize == p && *turn + 1 == self.turn)
@@ -2007,6 +2101,11 @@ impl Game {
             Target::YourPokemon => pl.slots().map(|s| s.id).collect(),
             Target::YourBenched => pl.bench.iter().map(|s| s.id).collect(),
             Target::YourActive => pl.active.iter().map(|s| s.id).collect(),
+            Target::YourStage2 => pl
+                .slots()
+                .filter(|s| self.info(s.top()).stage() == Some(Stage::Stage2))
+                .map(|s| s.id)
+                .collect(),
         }
     }
 
@@ -2257,13 +2356,20 @@ impl Game {
                 )
             }
             Step::Switch { who, may } => {
-                if *who != Who::You {
-                    // No opponent board in goldfish games; two-player switching is Phase 2.
-                    return if self.opts.goldfish {
-                        Flow::Next
-                    } else {
-                        Flow::Fail("switch: opponent".into())
+                if *who == Who::Opponent {
+                    // You choose 1 of the opponent's Benched Pokémon to switch in.
+                    let slots = self.opponent_slots(p, true);
+                    return match slots.len() {
+                        0 => Flow::Next,
+                        1 => {
+                            self.swap_active(1 - p, slots[0]);
+                            Flow::Next
+                        }
+                        _ => self.ask_slot(c, Prompt::SwitchTarget, &slots, StepState::default()),
                     };
+                }
+                if *who != Who::You {
+                    return Flow::Fail("switch: each".into());
                 }
                 let slots: Vec<SlotId> = self.players[p as usize]
                     .bench
@@ -2451,9 +2557,65 @@ impl Game {
                 }
                 self.ask_slot(c, Prompt::CounterSource, &from, StepState::default())
             }
+            Step::Flip { heads, tails } => {
+                let h = self.flip(p);
+                Flow::Push(if h { heads.clone() } else { tails.clone() })
+            }
+            Step::DiscardOpponentEnergy { .. } => {
+                let o = 1 - p as usize;
+                let slots: Vec<SlotId> = self.players[o]
+                    .slots()
+                    .filter(|s| !s.energy.is_empty())
+                    .filter(|s| !(ctx.is_attack && self.attack_effects_blocked(s.id)))
+                    .map(|s| s.id)
+                    .collect();
+                match slots.len() {
+                    0 => Flow::Next,
+                    _ => self.ask_slot(c, Prompt::EnergyHolder, &slots, StepState::default()),
+                }
+            }
+            Step::NextTurn { effect } => {
+                let slot = match effect {
+                    NextTurnEffect::OpponentCantPlayItems => None,
+                    _ => ctx.this,
+                };
+                self.lingering.push(Lingering {
+                    effect: *effect,
+                    turn: self.turn + 1,
+                    slot,
+                });
+                Flow::Next
+            }
+            Step::PutThisIntoHand => {
+                let Some(id) = ctx.this else {
+                    return Flow::Fail("put_this_into_hand without a Pokémon".into());
+                };
+                let pl = &mut self.players[p as usize];
+                let slot = if pl.active.as_ref().is_some_and(|a| a.id == id) {
+                    pl.active.take().unwrap()
+                } else {
+                    let i = pl.bench.iter().position(|s| s.id == id).unwrap();
+                    pl.bench.remove(i)
+                };
+                pl.hand.extend(slot.cards());
+                self.log.push(Event::LeftPlay {
+                    player: p,
+                    slot: id,
+                });
+                Flow::Next
+            }
             Step::Inflict { condition, who } => {
                 for q in self.who_of(p, *who) {
                     let turn = self.turn;
+                    let blocked = ctx.is_attack
+                        && q != p
+                        && self.players[q as usize]
+                            .active
+                            .as_ref()
+                            .is_some_and(|a| self.attack_effects_blocked(a.id));
+                    if blocked {
+                        continue;
+                    }
                     let Some(a) = self.players[q as usize].active.as_mut() else {
                         continue;
                     };
@@ -2623,8 +2785,36 @@ impl Game {
             }
             Step::Switch { .. } => {
                 if let Some(Opt::Slot(slot)) = chosen.first() {
-                    self.swap_active(p, *slot);
+                    let owner = if self.players[p as usize].slot(*slot).is_some() {
+                        p
+                    } else {
+                        1 - p
+                    };
+                    self.swap_active(owner, *slot);
                 }
+                Flow::Next
+            }
+            Step::DiscardOpponentEnergy { n } => {
+                if st.stage == 0 {
+                    let Opt::Slot(id) = chosen[0] else {
+                        unreachable!()
+                    };
+                    let energy = self.players[1 - p as usize]
+                        .slot(id)
+                        .unwrap()
+                        .energy
+                        .clone();
+                    let k = usize::from(*n).min(energy.len());
+                    st.slot = Some(id);
+                    st.stage = 1;
+                    return Flow::Ask(self.card_decision(c, Prompt::Discard, &energy, k, k), st);
+                }
+                let o = 1 - p as usize;
+                let id = st.slot.unwrap();
+                if let Some(s) = self.players[o].slot_mut(id) {
+                    s.energy.retain(|e| !cards.contains(e));
+                }
+                self.players[o].discard.extend(cards);
                 Flow::Next
             }
             Step::Heal { .. } => {

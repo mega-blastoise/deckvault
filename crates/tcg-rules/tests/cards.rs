@@ -655,10 +655,14 @@ fn lopunny_gale_thrust_without_moving() {
 
 #[test]
 fn todo_text_stops_the_game_instead_of_doing_nothing() {
+    // Myriad Leaf Shower's bonus is still a placeholder.
     let mut g = Board::default()
-        .active(MEOWTH_EX, &[PSY, PSY, PSY])
+        .active(OGERPON, &[GRASS, GRASS, GRASS])
         .deck(&[PSY; 3])
         .build();
-    act(&mut g, |_, a| matches!(a, Action::Attack(0)));
+    act(
+        &mut g,
+        |g, a| matches!(a, Action::Attack(n) if g.info(g.players[0].active.as_ref().unwrap().top()).attacks[n as usize].name == "Myriad Leaf Shower"),
+    );
     assert!(matches!(g.outcome, Some(Outcome::Unsupported(_))));
 }

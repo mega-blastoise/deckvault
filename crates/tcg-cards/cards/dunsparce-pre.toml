@@ -6,4 +6,4 @@ status = "provisional"
 
 [[attacks]]
 name = "Dig"
-steps = [{ todo = { note = "Coin flip; if heads, prevent damage and effects of attacks to this Pokémon next turn", needs = "opponent" } }]
+steps = [{ flip = { heads = [{ next_turn = { effect = "this_prevent_attacks" } }] } }]

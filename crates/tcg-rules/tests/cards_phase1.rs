@@ -2,7 +2,7 @@
 //! (PHASE0.md, "Changes for Phase 1").
 
 use tcg_rules::testing::*;
-use tcg_rules::{Action, Coverage, Event, Outcome, Prompt};
+use tcg_rules::{Action, Coverage, Event, Prompt};
 
 const BUNEARY: &str = "me2-83";
 const LOPUNNY: &str = "me2-84";
@@ -85,7 +85,7 @@ fn dunsparce_trading_places_switches() {
 }
 
 #[test]
-fn dunsparce_dig_does_30_and_its_opponent_effect_waits_for_phase_2() {
+fn dunsparce_dig_does_30() {
     let mut g = Board::default()
         .active(DUNSPARCE_PRE, &[PSY, PSY])
         .deck(&[PSY; 3])
@@ -93,7 +93,8 @@ fn dunsparce_dig_does_30_and_its_opponent_effect_waits_for_phase_2() {
     act(&mut g, |_, a| matches!(a, Action::Attack(1)));
     assert_eq!(damage_dealt(&g), Some(30));
     assert_eq!(g.outcome, None);
-    assert!(opponent_pending(DUNSPARCE_PRE));
+    // Phase 2 implemented its coin flip (tests/dragapult_list.rs).
+    assert!(!opponent_pending(DUNSPARCE_PRE));
 }
 
 // ── Tools ──
@@ -246,7 +247,7 @@ fn battle_cage_stays_in_play_once() {
 }
 
 #[test]
-fn boss_does_nothing_in_goldfish_and_stops_a_two_player_game() {
+fn boss_does_nothing_in_goldfish_and_gusts_in_a_two_player_game() {
     let mut g = Board::default()
         .active(BUNEARY, &[])
         .hand(&[BOSS_GHETSIS])
@@ -254,14 +255,30 @@ fn boss_does_nothing_in_goldfish_and_stops_a_two_player_game() {
         .build();
     play(&mut g, "Boss's Orders (Ghetsis)");
     assert_eq!(g.outcome, None);
+    let g = Board::default()
+        .active(BUNEARY, &[])
+        .hand(&[BOSS_GHETSIS])
+        .deck(&[PSY])
+        .two_player()
+        .opponent_active(BUNEARY, &[])
+        .build();
+    assert!(
+        !can_play(&g, "Boss's Orders (Ghetsis)"),
+        "no Benched Pokémon"
+    );
     let mut g = Board::default()
         .active(BUNEARY, &[])
         .hand(&[BOSS_GHETSIS])
         .deck(&[PSY])
         .two_player()
+        .opponent_active(BUNEARY, &[])
+        .opponent_bench(DUNSPARCE_PRE)
         .build();
     play(&mut g, "Boss's Orders (Ghetsis)");
-    assert!(matches!(g.outcome, Some(Outcome::Unsupported(_))));
+    assert_eq!(
+        g.info(g.players[1].active.as_ref().unwrap().top()).name,
+        "Dunsparce"
+    );
 }
 
 #[test]

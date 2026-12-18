@@ -148,6 +148,14 @@ impl Board {
         self.opponent.active.as_mut().expect("opponent Active").tool = Some(c);
         self
     }
+    /// Put cards in the opponent's hand.
+    pub fn opponent_hand(mut self, ids: &[&str]) -> Self {
+        for id in ids {
+            let c = self.inst_for(1, id);
+            self.opponent.hand.push(c);
+        }
+        self
+    }
     /// Give the opponent `n` cards in deck, so their next turn can start.
     pub fn opponent_deck(mut self, n: usize) -> Self {
         for _ in 0..n {

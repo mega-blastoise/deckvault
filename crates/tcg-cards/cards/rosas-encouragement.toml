@@ -1,0 +1,9 @@
+name = "Rosa's Encouragement"
+text = '''
+You can use this card only if you have more Prize cards remaining than your opponent. Attach up to 2 Basic Energy cards from your discard pile to 1 of your Stage 2 Pokémon.'''
+
+[play]
+requires = ["more_prizes_than_opponent"]
+steps = [
+  { attach = { from = "discard", filter = { basic_energy = true }, max = 2, up_to = true, to = "your_stage2" } },
+]
