@@ -910,8 +910,11 @@ impl Game {
     fn can_evolve_onto(&self, card: Inst, s: &Slot) -> bool {
         let info = self.info(card);
         info.evolves_from.as_deref() == Some(self.info(s.top()).name.as_str())
-            && (s.entered_turn < self.turn || self.evolves_same_turn(card, s))
-            && s.evolved_turn != self.turn
+            && ((s.entered_turn < self.turn && s.evolved_turn != self.turn)
+                // Forest of Vitality: a Pokémon played this turn, from the
+                // Bench or by evolving, can evolve (Chikorita → Bayleef →
+                // Meganium in one turn).
+                || self.evolves_same_turn(card, s))
     }
 
     /// Forest of Vitality: a Pokémon of the Stadium's type played this turn

@@ -121,6 +121,44 @@ fn forest_of_vitality_lets_grass_pokemon_evolve_the_turn_they_are_played() {
 }
 
 #[test]
+fn forest_of_vitality_chains_chikorita_to_meganium_in_one_turn() {
+    let mut g = Board::default()
+        .active(TEAL, &[])
+        .hand(&[FOREST, CHIKORITA, BAYLEEF, MEGANIUM])
+        .deck(&[G])
+        .build();
+    play(&mut g, "Forest of Vitality");
+    act(
+        &mut g,
+        |g, a| matches!(a, Action::PlayBasic(c) if g.info(c).name == "Chikorita"),
+    );
+    act(
+        &mut g,
+        |g, a| matches!(a, Action::Evolve(c, _) if g.info(c).name == "Bayleef"),
+    );
+    act(
+        &mut g,
+        |g, a| matches!(a, Action::Evolve(c, _) if g.info(c).name == "Meganium"),
+    );
+    assert_eq!(bench(&g), ["Meganium"]);
+}
+
+#[test]
+fn without_forest_an_evolved_pokemon_waits_a_turn() {
+    let mut g = Board::default()
+        .active(TEAL, &[])
+        .bench(CHIKORITA, &[])
+        .hand(&[BAYLEEF, MEGANIUM])
+        .deck(&[G])
+        .build();
+    act(
+        &mut g,
+        |g, a| matches!(a, Action::Evolve(c, _) if g.info(c).name == "Bayleef"),
+    );
+    assert!(!has_action(&g, |a| matches!(a, Action::Evolve(..))));
+}
+
+#[test]
 fn forest_of_vitality_does_nothing_on_your_first_turn() {
     let mut g = Board::default()
         .active(TEAL, &[])
