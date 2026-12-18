@@ -3162,6 +3162,11 @@ impl<'a> Observation<'a> {
         self.g.retreat_cost(s)
     }
     /// HP after effects.
+    /// Damage counters can't be put on player `p`'s Pokémon `id` by the
+    /// other player's effects (Battle Cage on a Benched Pokémon).
+    pub fn counters_blocked(&self, p: u8, id: SlotId) -> bool {
+        self.g.counters_blocked(p, id)
+    }
     pub fn max_hp(&self, s: &Slot) -> u16 {
         self.g.max_hp(s)
     }

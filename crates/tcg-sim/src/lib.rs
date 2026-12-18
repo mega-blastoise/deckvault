@@ -3,6 +3,9 @@
 
 mod scripted;
 pub use scripted::{Plan, Scripted};
+pub mod cli;
+mod versus;
+pub use versus::{versus_game, VersusRecord};
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -162,6 +165,31 @@ impl Goldfish {
             > before
     }
 
+    /// How many more Energy of any type paying `cost` needs with `prov`
+    /// attached.
+    fn energy_short(cost: &[tcg_effects::EnergyType], prov: &[tcg_rules::Prov]) -> usize {
+        let mut p = prov.to_vec();
+        (0..=cost.len())
+            .find(|_| {
+                let ok = can_pay(cost, &p);
+                p.push(tcg_rules::Prov::Any);
+                ok
+            })
+            .unwrap_or(cost.len())
+    }
+
+    /// Attaching `e` to `s` brings at least one of its attacks closer to
+    /// being paid for (two Fire don't help a Fire and Psychic attack).
+    fn energy_helps(obs: &Observation, s: &Slot, e: Inst) -> bool {
+        let prov = obs.provided(s);
+        let mut with = prov.clone();
+        with.push(obs.provides(e));
+        obs.info(s.top())
+            .attacks
+            .iter()
+            .any(|a| Self::energy_short(&a.cost, &with) < Self::energy_short(&a.cost, &prov))
+    }
+
     fn top_attack(obs: &Observation, s: &Slot) -> u16 {
         obs.info(s.top())
             .attacks
@@ -239,15 +267,7 @@ impl Goldfish {
             Action::AttachEnergy(e, slot) => {
                 let s = obs.slot(me, slot)?;
                 let gain = if Self::gains_attack(obs, s, e) { 25 } else { 0 };
-                let need = obs
-                    .info(s.top())
-                    .attacks
-                    .iter()
-                    .map(|a| a.cost.len())
-                    .max()
-                    .unwrap_or(0)
-                    > s.energy.len();
-                if !need {
+                if !Self::energy_helps(obs, s, e) {
                     return Some(1);
                 }
                 40 + gain + (Self::top_attack(obs, s) / 20) as i32
@@ -296,6 +316,24 @@ impl Goldfish {
         if !play.modes.is_empty() {
             return true;
         }
+        if Self::has_opponent(obs) {
+            // Gust only to Knock Out a Benched Pokémon this turn.
+            let gusts = play.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Switch {
+                        who: tcg_effects::Who::Opponent,
+                        ..
+                    }
+                )
+            });
+            if gusts {
+                return Self::gust_target(obs).is_some();
+            }
+            if play.steps.iter().all(Step::opponent_only) {
+                return true;
+            }
+        }
         let continuous_matters = def.continuous.iter().any(|k| !k.opponent_only());
         // A Stadium also matters if one of your attacks needs a Stadium in play.
         let enables_attack = obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
@@ -316,6 +354,22 @@ impl Goldfish {
                 .any(|s| s.damage > 0 && cat.matches(obs.idx(s.top()), filter));
         }
         true
+    }
+
+    /// A two-player game: the opponent has a Pokémon in play.
+    fn has_opponent(obs: &Observation) -> bool {
+        obs.active(1 - obs.me).is_some()
+    }
+
+    /// The opponent's Benched Pokémon worth bringing up: one your Active
+    /// can Knock Out this turn, most Prize cards first.
+    fn gust_target(obs: &Observation) -> Option<tcg_rules::SlotId> {
+        let dmg = Self::damage(obs, obs.active(obs.me)?, false);
+        obs.bench(1 - obs.me)
+            .iter()
+            .filter(|s| obs.max_hp(s).saturating_sub(s.damage) <= dmg)
+            .max_by_key(|s| (obs.info(s.top()).prize_value, s.damage))
+            .map(|s| s.id)
     }
 
     fn top_k(obs: &Observation, d: &Decision, k: usize, best: bool) -> Vec<usize> {
@@ -420,6 +474,28 @@ impl Player for Goldfish {
             }
             Prompt::Discard => Self::top_k(obs, d, d.min, false),
             Prompt::MoveSelection => Self::top_k(obs, d, d.min, true),
+            Prompt::SwitchTarget
+                if d.options
+                    .iter()
+                    .any(|o| matches!(o, Opt::Slot(id) if obs.slot(1 - obs.me, *id).is_some())) =>
+            {
+                // Gust: the Knock Out target, else the most damaged.
+                let opp = 1 - obs.me;
+                let want = Self::gust_target(obs);
+                let best = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs
+                            .slot(opp, *id)
+                            .map(|s| ((Some(s.id) == want, s.damage), i)),
+                        _ => None,
+                    })
+                    .max_by_key(|&(k, i)| (k, std::cmp::Reverse(i)))
+                    .map_or(0, |x| x.1);
+                vec![best]
+            }
             Prompt::NewActive | Prompt::SwitchTarget => {
                 Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
             }
@@ -430,21 +506,25 @@ impl Player for Goldfish {
             }
             Prompt::UseTriggered => vec![0],
             Prompt::CounterTarget | Prompt::DamageTarget => {
-                // The opponent's Pokémon closest to being Knocked Out.
+                // The opponent's Pokémon closest to being Knocked Out, among
+                // those counters can land on (not Benched under Battle Cage).
                 let opp = 1 - obs.me;
-                let mut v: Vec<(i32, usize)> = d
+                let blocked = |id: tcg_rules::SlotId| {
+                    d.prompt == Prompt::CounterTarget && obs.counters_blocked(opp, id)
+                };
+                let mut v: Vec<(bool, i32, usize)> = d
                     .options
                     .iter()
                     .enumerate()
                     .filter_map(|(i, o)| match o {
                         Opt::Slot(id) => obs
                             .slot(opp, *id)
-                            .map(|s| (obs.max_hp(s) as i32 - s.damage as i32, i)),
+                            .map(|s| (blocked(*id), obs.max_hp(s) as i32 - s.damage as i32, i)),
                         _ => None,
                     })
                     .collect();
                 v.sort();
-                v.iter().take(d.min.max(1)).map(|x| x.1).collect()
+                v.iter().take(d.min.max(1)).map(|x| x.2).collect()
             }
             Prompt::CounterSource => Self::best_slot(obs, d, |s| s.damage as i32),
             Prompt::CounterCount => vec![d.options.len() - 1],

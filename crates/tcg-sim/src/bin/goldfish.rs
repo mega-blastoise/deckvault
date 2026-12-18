@@ -27,6 +27,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 use tcg_rules::{CardIdx, Catalog, Coverage};
+use tcg_sim::cli::{arg, expand, read_list, wilson};
 use tcg_sim::{
     coverage, goldfish_game, goldfish_trace, BoardSlot, GameRecord, Goldfish, Plan, Player,
     Scripted,
@@ -118,30 +119,6 @@ fn goal_hit(cat: &Catalog, r: &GameRecord, goal: &str, t: u16) -> bool {
 }
 
 /// Lines of a deck file: (quantity, tcg-data id).
-fn read_list(path: &str) -> Vec<(usize, String)> {
-    std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("{path}: {e}"))
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
-            let (q, id) = l.split_once(' ').expect("quantity id");
-            (q.parse().unwrap(), id.trim().to_string())
-        })
-        .collect()
-}
-
-fn expand(cat: &Catalog, lines: &[(usize, String)]) -> Vec<CardIdx> {
-    let deck: Vec<CardIdx> = lines
-        .iter()
-        .flat_map(|(q, id)| {
-            std::iter::repeat_n(cat.idx(id).unwrap_or_else(|| panic!("unknown {id}")), *q)
-        })
-        .collect();
-    assert_eq!(deck.len(), 60, "deck has {} cards", deck.len());
-    deck
-}
-
 /// Deck `b` reordered to match `a` card by card: cards in both keep `a`'s
 /// positions, and `b`'s extra cards take the positions of `a`'s extra cards.
 /// Returns the aligned deck and the swap, as (removed, added).
@@ -181,22 +158,6 @@ fn describe_swap(cat: &Catalog, cards: &[CardIdx], sign: char) -> Vec<String> {
             format!("{sign}{q} {n}")
         })
         .collect()
-}
-
-fn arg(args: &[String], k: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == k)
-        .and_then(|i| args.get(i + 1).cloned())
-}
-
-/// Wilson 95% interval.
-fn wilson(k: usize, n: usize) -> (f64, f64) {
-    let (k, n, z) = (k as f64, n as f64, 1.96f64);
-    let p = k / n;
-    let d = 1.0 + z * z / n;
-    let c = (p + z * z / (2.0 * n)) / d;
-    let h = z * ((p * (1.0 - p) / n + z * z / (4.0 * n * n)).sqrt()) / d;
-    (c - h, c + h)
 }
 
 fn main() {
