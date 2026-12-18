@@ -1203,6 +1203,7 @@ impl Game {
         self.log.push(Event::UsedAbility {
             player: p,
             slot,
+            card: self.idx(top),
             ability: n,
         });
         let ctx = Ctx {
@@ -2298,6 +2299,10 @@ impl<'a> Observation<'a> {
     }
     pub fn turn(&self) -> u16 {
         self.g.turn
+    }
+    /// Whether you went first.
+    pub fn going_first(&self) -> bool {
+        self.g.first == self.me
     }
     pub fn turns_taken(&self) -> u16 {
         self.g.players[self.me as usize].turns_taken

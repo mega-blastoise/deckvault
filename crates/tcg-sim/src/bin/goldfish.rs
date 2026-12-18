@@ -10,6 +10,9 @@
 //! Goals, each reported by turn:
 //! - `in_play:NAME`: NAME was in play at some point.
 //! - `damage:N`: an attack did at least N damage.
+//! - `ability:NAME`: you used the Ability NAME.
+//! - `prized:NAME>=N`: at least N copies of NAME are among your Prize cards
+//!   (the same on every turn; `>=N` defaults to 1).
 //! - `board:REQ & REQ ...`: at your last decision of the turn, the board met
 //!   every requirement. A requirement is `NAME`, optionally `>=COUNT`
 //!   (default 1), optionally `with N energy`. A Pokémon counts for NAME if
@@ -235,6 +238,15 @@ fn main() {
                             .attacks
                             .iter()
                             .any(|&(at, d)| at <= t && d >= val.parse::<u16>().unwrap()),
+                        "ability" => r.ability_by.get(val).is_some_and(|&x| x <= t),
+                        "prized" => {
+                            let (name, n) = val.split_once(">=").unwrap_or((val, "1"));
+                            r.prized
+                                .iter()
+                                .filter(|&&c| cat.get(c).name == name.trim())
+                                .count()
+                                >= n.trim().parse::<usize>().expect("prized:NAME>=N")
+                        }
                         "board" => r
                             .boards
                             .get(t as usize - 1)

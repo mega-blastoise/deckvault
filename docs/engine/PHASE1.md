@@ -106,6 +106,15 @@ goldfish --deck list.txt --plan plan.toml \
 goldfish --deck list.txt --plan plan.toml --trace 7   # every decision of game 7
 ```
 
+Goal kinds:
+
+- `in_play:NAME`: NAME was in play at some point by the turn.
+- `damage:N`: an attack did at least N damage.
+- `ability:NAME`: you used the Ability.
+- `board:...`: requirements on your board, checked at your last decision of
+  each turn rather than accumulated.
+- `prized:NAME>=N`: at least N copies of NAME are among your Prize cards.
+
 A `board:` goal checks your board at your last decision of each turn.
 `--trace` prints the board, the hand and the choice for every decision in
 one game, so you can check the player follows your plan.
@@ -126,5 +135,20 @@ one game, so you can check the player follows your plan.
   - Energy is attached after evolving, Items and Supporters, so it lands on
     the Pokémon the turn ends up needing.
 
-11 tests cover the plan rules and these fixes. A mutation check of three of
+Plan rules added while reviewing a real plan with its player:
+
+- `avoid_start`: Basics never to start in the Active Spot unless there is no
+  other.
+- a `pivot` Tool target: the Active Pokémon when it has a Retreat Cost and
+  isn't the main attacker.
+- `first_turn_attack`: an attack on turn 1 going second, only when a Stadium,
+  named cards and spare Energy are in hand.
+- Supporter choice between a search Supporter and a draw Supporter. A search
+  Supporter takes the evolution that no Item in hand can find.
+
+Prize math can't be measured without an opponent, which is Phase 2. A
+goldfish game can still report damage thresholds that stand in for
+knockouts, and which cards are prized.
+
+25 tests cover the plan rules and these fixes. A mutation check of three of
 the fixes caught all three.

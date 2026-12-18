@@ -486,6 +486,8 @@ pub struct GameRecord {
     pub prized: Vec<CardIdx>,
     /// Card name → your first turn it was in play.
     pub in_play_by: HashMap<String, u16>,
+    /// Ability name → your first turn it was used.
+    pub ability_by: HashMap<String, u16>,
     /// Your turn → damage of the attack made that turn.
     pub attacks: Vec<(u16, u16)>,
     /// Your board at the last main-phase decision of each of your turns
@@ -670,6 +672,18 @@ fn run_game(
             Event::Attacked {
                 player: 0, damage, ..
             } => rec.attacks.push((my_turn, *damage)),
+            Event::UsedAbility {
+                player: 0,
+                card,
+                ability,
+                ..
+            } => {
+                if let Some(a) = cat.ability(*card, *ability as usize) {
+                    rec.ability_by
+                        .entry(a.name.clone())
+                        .or_insert(my_turn.max(1));
+                }
+            }
             _ => {}
         }
     }
