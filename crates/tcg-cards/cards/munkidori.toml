@@ -1,0 +1,16 @@
+name = "Munkidori"
+text = '''
+Ability Adrena-Brain: Once during your turn, if this Pokémon has any Darkness Energy attached, you may move up to 3 damage counters from 1 of your Pokémon to 1 of your opponent's Pokémon.
+Attack Mind Bend [Psychic,Colorless] 60: Your opponent's Active Pokémon is now Confused.'''
+status = "provisional"
+notes = ["Adrena-Brain is offered whenever usable; its Darkness Energy condition isn't checked yet."]
+
+[[abilities]]
+name = "Adrena-Brain"
+trigger = "activated"
+once_per_turn = true
+steps = [{ todo = { note = "Move up to 3 damage counters from 1 of your Pokémon to 1 of your opponent's", needs = "opponent" } }]
+
+[[attacks]]
+name = "Mind Bend"
+steps = [{ todo = { note = "Opponent's Active Pokémon is now Confused", needs = "opponent" } }]

@@ -1,0 +1,8 @@
+name = "Prism Energy"
+text = '''
+As long as this card is attached to a Pokémon, it provides Colorless Energy. If this card is attached to a Basic Pokémon, this card provides every type of Energy but provides only 1 Energy at a time.'''
+status = "provisional"
+
+[energy]
+provides = "colorless"
+on_basic = "any_type"

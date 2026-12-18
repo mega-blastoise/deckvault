@@ -1,0 +1,5 @@
+name = "Air Balloon"
+text = '''
+The Retreat Cost of the Pokémon this card is attached to is ColorlessColorless less.'''
+status = "provisional"
+continuous = [{ retreat_cost = { amount = -2 } }]

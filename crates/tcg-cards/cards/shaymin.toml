@@ -1,0 +1,6 @@
+name = "Shaymin"
+text = '''
+Ability Flower Curtain: Prevent all damage done to your Benched Pokémon that don't have a Rule Box by attacks from your opponent's Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)
+Attack Smash Kick [Colorless,Colorless] 30:'''
+status = "provisional"
+continuous = [{ todo = { note = "Flower Curtain: prevent attack damage to your Benched non-Rule Box Pokémon", needs = "opponent" } }]

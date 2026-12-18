@@ -207,6 +207,9 @@ impl Goldfish {
                 85
             }
             Action::PlayTrainer(c) => {
+                if !Self::does_something(obs, c) {
+                    return None;
+                }
                 let info = obs.info(c);
                 match (info.kind, info.name.as_str()) {
                     (_, "Switch") => {
@@ -250,7 +253,7 @@ impl Goldfish {
             Action::Retreat(to) => {
                 let s = obs.slot(me, to)?;
                 if Self::damage(obs, s, true) > active_dmg
-                    && obs.info(active?.top()).retreat as usize <= active?.energy.len()
+                    && obs.retreat_cost(active?) <= active?.energy.len()
                 {
                     72
                 } else {
@@ -267,8 +270,63 @@ impl Goldfish {
                 }
                 10 + (obs.best_damage(s, false).min(atk.base.max(1)) / 10) as i32
             }
+            Action::CopiedAttack(from, n) => {
+                let s = active?;
+                let card = obs.slot(me, from)?.top();
+                if obs.info(card).coverage == Coverage::Partial {
+                    return None;
+                }
+                10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
+            }
             Action::EndTurn => 1,
         })
+    }
+
+    /// Whether playing a Trainer can change a goldfish game. Cards whose
+    /// effects only act on the opponent (Boss's Orders, Special Red Card,
+    /// Battle Cage) don't, and healing does nothing with no damage in play.
+    fn does_something(obs: &Observation, c: Inst) -> bool {
+        use tcg_effects::{Continuous, Needs, Step, Who};
+        let Some(def) = &obs.info(c).def else {
+            return true;
+        };
+        let Some(play) = &def.play else { return true };
+        if !play.modes.is_empty() {
+            return true;
+        }
+        let opponent_only = |st: &Step| {
+            matches!(
+                st,
+                Step::Todo {
+                    needs: Needs::Opponent,
+                    ..
+                } | Step::Switch {
+                    who: Who::Opponent,
+                    ..
+                }
+            )
+        };
+        let continuous_matters = def.continuous.iter().any(|k| {
+            !matches!(
+                k,
+                Continuous::Todo {
+                    needs: Needs::Opponent,
+                    ..
+                }
+            )
+        });
+        if play.steps.iter().all(opponent_only) && !continuous_matters {
+            return false;
+        }
+        if let Some(Step::Heal { filter, .. }) = play.steps.first() {
+            let cat = obs.catalog();
+            return obs
+                .active(obs.me)
+                .into_iter()
+                .chain(obs.bench(obs.me))
+                .any(|s| s.damage > 0 && cat.matches(obs.idx(s.top()), filter));
+        }
+        true
     }
 
     fn top_k(obs: &Observation, d: &Decision, k: usize, best: bool) -> Vec<usize> {
@@ -375,6 +433,7 @@ impl Player for Goldfish {
                 Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
             }
             Prompt::AttachTarget => Self::best_slot(obs, d, |s| Self::top_attack(obs, s) as i32),
+            Prompt::HealTarget => Self::best_slot(obs, d, |s| s.damage as i32),
             Prompt::EvolveTarget | Prompt::Mode | Prompt::RetreatEnergy => {
                 (0..d.min.max(1)).collect()
             }

@@ -44,6 +44,42 @@ pub struct CardDef {
     /// Special Energy behavior. Basic Energy needs no definition.
     #[serde(default)]
     pub energy: Option<EnergyDef>,
+    /// Always-on effects. A Tool's or Energy's apply to the Pokémon it's
+    /// attached to; a Pokémon's (from an Ability) to that Pokémon; a
+    /// Stadium's while it's in play.
+    #[serde(default)]
+    pub continuous: Vec<Continuous>,
+}
+
+/// Always-on effects, answered when the engine asks a question such as
+/// "what is this Pokémon's Retreat Cost?" (DESIGN.md §4.3, layer 2).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Continuous {
+    /// "+100 HP".
+    Hp { amount: i16 },
+    /// Retreat Cost change in Energy ("ColorlessColorless less" is -2).
+    RetreatCost { amount: i8 },
+    /// "This Pokémon can use the attacks of any of your Benched Pokémon."
+    UseBenchedAttacks,
+    /// Not yet implemented.
+    Todo {
+        note: String,
+        #[serde(default)]
+        needs: Needs,
+    },
+}
+
+/// What unimplemented text needs before it can change a game.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Needs {
+    /// It can matter in any game, including goldfish games.
+    #[default]
+    Any,
+    /// It only acts on the opponent, their cards, or their attacks, so it
+    /// can't change a goldfish game. Goldfish games skip it.
+    Opponent,
 }
 
 /// Whether a definition can be trusted (DESIGN.md §4.4).
@@ -134,6 +170,9 @@ pub struct EnergyDef {
     /// "When you attach this card from your hand to a Pokémon, ..."
     #[serde(default)]
     pub on_attach_from_hand: Option<Triggered>,
+    /// What it provides instead while attached to a Basic Pokémon (Prism Energy).
+    #[serde(default)]
+    pub on_basic: Option<Provides>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -264,6 +303,9 @@ pub enum Step {
     Switch {
         #[serde(default)]
         who: Who,
+        /// "You may switch": the player can decline.
+        #[serde(default)]
+        may: bool,
     },
     /// Evolve a Pokémon in play from a card in hand (Rare Candy).
     EvolveFromHand {
@@ -277,6 +319,27 @@ pub enum Step {
         amount: u16,
         #[serde(default, rename = "if")]
         cond: Option<Cond>,
+    },
+    /// Attack damage per counted thing. "60×" sets damage to `amount` × count;
+    /// "20 more for each" (`add = true`) adds it to the printed damage.
+    DamagePer {
+        amount: u16,
+        count: Count,
+        #[serde(default)]
+        add: bool,
+    },
+    /// Heal 1 of your Pokémon matching `filter`, chosen if several.
+    /// `amount = "any"` heals all damage. The healed Pokémon becomes the
+    /// target for later steps, and `previous_step_moved_any` is true if any
+    /// damage was healed.
+    Heal {
+        #[serde(default)]
+        filter: Filter,
+        amount: Max,
+    },
+    /// Put all Energy attached to the previous step's target into `to`.
+    ReturnAttachedEnergy {
+        to: Dest,
     },
     /// Set attack damage ("If there is no Stadium in play, this attack does nothing").
     SetDamage {
@@ -300,6 +363,26 @@ pub enum Step {
     /// and the card counts as partial in coverage, never as blank.
     Todo {
         note: String,
+        #[serde(default)]
+        needs: Needs,
+    },
+}
+
+/// Things an amount can count.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Count {
+    /// Benched Pokémon.
+    Benched {
+        #[serde(default)]
+        who: Who,
+    },
+    /// Pokémon in play matching `filter`.
+    InPlay {
+        #[serde(default)]
+        who: Who,
+        #[serde(default)]
+        filter: Filter,
     },
 }
 
@@ -343,6 +426,24 @@ impl CardDef {
             .and_then(|e| e.on_attach_from_hand.as_ref())
         {
             Step::walk(&t.steps, &mut out);
+        }
+        out
+    }
+
+    /// Unimplemented text, from steps and continuous effects.
+    pub fn todos(&self) -> Vec<(&str, Needs)> {
+        let mut out: Vec<(&str, Needs)> = self
+            .steps()
+            .into_iter()
+            .filter_map(|s| match s {
+                Step::Todo { note, needs } => Some((note.as_str(), *needs)),
+                _ => None,
+            })
+            .collect();
+        for c in &self.continuous {
+            if let Continuous::Todo { note, needs } = c {
+                out.push((note.as_str(), *needs));
+            }
         }
         out
     }
@@ -524,6 +625,9 @@ pub struct Filter {
     pub rule_box: Option<bool>,
     #[serde(default)]
     pub ex: Option<bool>,
+    /// Mega Evolution Pokémon.
+    #[serde(default)]
+    pub mega: Option<bool>,
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]

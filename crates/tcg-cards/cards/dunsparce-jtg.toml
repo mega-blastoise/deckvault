@@ -1,0 +1,9 @@
+name = "Dunsparce"
+text = '''
+Attack Trading Places [Colorless] : Switch this Pokémon with 1 of your Benched Pokémon.
+Attack Ram [Colorless,Colorless] 20:'''
+status = "provisional"
+
+[[attacks]]
+name = "Trading Places"
+steps = [{ switch = {} }]

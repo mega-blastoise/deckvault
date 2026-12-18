@@ -1,0 +1,9 @@
+name = "Dunsparce"
+text = '''
+Attack Gnaw [Colorless] 10:
+Attack Dig [Colorless,Colorless] 30: Flip a coin. If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon.'''
+status = "provisional"
+
+[[attacks]]
+name = "Dig"
+steps = [{ todo = { note = "Coin flip; if heads, prevent damage and effects of attacks to this Pokémon next turn", needs = "opponent" } }]

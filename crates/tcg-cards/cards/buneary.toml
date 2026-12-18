@@ -1,0 +1,9 @@
+name = "Buneary"
+text = '''
+Attack Run Around [Colorless] : Switch this Pokémon with 1 of your Benched Pokémon.
+Attack Kick [Colorless,Colorless] 20:'''
+status = "provisional"
+
+[[attacks]]
+name = "Run Around"
+steps = [{ switch = {} }]
