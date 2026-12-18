@@ -1,0 +1,10 @@
+name = "Dawn"
+text = '''
+Search your deck for a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search_each = { slots = [{ stage = "basic" }, { stage = "stage1" }, { stage = "stage2" }], to = "hand", reveal = true } },
+  "shuffle_deck",
+]

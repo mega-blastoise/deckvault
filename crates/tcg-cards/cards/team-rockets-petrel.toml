@@ -1,0 +1,10 @@
+name = "Team Rocket's Petrel"
+text = '''
+Search your deck for a Trainer card, reveal it, and put it into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search = { filter = { supertype = "trainer" }, max = 1, to = "hand", reveal = true } },
+  "shuffle_deck",
+]

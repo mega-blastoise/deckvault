@@ -1,0 +1,10 @@
+name = "Cyrano"
+text = '''
+Search your deck for up to 3 Pokémon ex, reveal them, and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search = { filter = { supertype = "pokemon", ex = true }, max = 3, up_to = true, to = "hand", reveal = true } },
+  "shuffle_deck",
+]

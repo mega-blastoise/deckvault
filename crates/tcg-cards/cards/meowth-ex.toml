@@ -1,0 +1,19 @@
+name = "Meowth ex"
+text = '''
+Ability Last-Ditch Catch: Once during your turn, when you play this Pokémon from your hand onto your Bench, you may use this Ability. Search your deck for a Supporter card, reveal it, and put it into your hand. Then, shuffle your deck. You can't use more than 1 Ability that has "Last-Ditch" in its name each turn.
+Attack Tuck Tail [Colorless,Colorless,Colorless] 60: Put this Pokémon and all attached cards into your hand.'''
+status = "provisional"
+
+[[abilities]]
+name = "Last-Ditch Catch"
+trigger = "on_play_to_bench"
+once_per_turn = true
+limit_group = "Last-Ditch"
+steps = [
+  { search = { filter = { trainer = "supporter" }, max = 1, to = "hand", reveal = true } },
+  "shuffle_deck",
+]
+
+[[attacks]]
+name = "Tuck Tail"
+steps = [{ todo = { note = "put this Pokémon and all attached cards into your hand" } }]

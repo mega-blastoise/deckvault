@@ -1,0 +1,18 @@
+name = "Genesect ex"
+text = '''
+Ability Metallic Signal: Once during your turn, you may search your deck for up to 2 Evolution Metal Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.
+Attack Protect Charge [Metal,Metal,Colorless] 150: During your opponent's next turn, this Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance).'''
+status = "provisional"
+
+[[abilities]]
+name = "Metallic Signal"
+trigger = "activated"
+once_per_turn = true
+steps = [
+  { search = { filter = { evolution = true, pokemon_type = "metal" }, max = 2, up_to = true, to = "hand", reveal = true } },
+  "shuffle_deck",
+]
+
+[[attacks]]
+name = "Protect Charge"
+steps = [{ todo = { note = "takes 30 less damage during the opponent's next turn" } }]

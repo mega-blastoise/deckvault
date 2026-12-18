@@ -1,0 +1,11 @@
+name = "Kadabra"
+text = '''
+Ability Psychic Draw: Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 2 cards.
+Attack Super Psy Bolt [Psychic] 30:'''
+status = "provisional"
+
+[[abilities]]
+name = "Psychic Draw"
+trigger = "on_evolve_from_hand"
+once_per_turn = true
+steps = [{ draw = { n = 2 } }]

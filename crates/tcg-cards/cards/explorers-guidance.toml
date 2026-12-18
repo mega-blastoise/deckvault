@@ -1,0 +1,9 @@
+name = "Explorer's Guidance"
+text = '''
+Look at the top 6 cards of your deck and put 2 of them into your hand. Discard the other cards.'''
+status = "provisional"
+
+[play]
+steps = [
+  { look_top = { n = 6, pick = { max = 2, to = "hand" }, rest = "discard" } },
+]

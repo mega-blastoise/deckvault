@@ -1,0 +1,568 @@
+//! The card effect language (DESIGN.md §4.3).
+//!
+//! A card definition says what a card does as data: typed steps with
+//! parameters, run by the interpreter in `tcg-rules`. Printed facts (HP,
+//! stage, attack cost and base damage, retreat cost, Energy type) are not
+//! repeated here; they come from tcg-data.
+//!
+//! Rules that hold for every card live in the engine, not in definitions. For
+//! example, whether "up to" allows choosing zero depends on whether the effect
+//! is an attack and on what is being searched (rulebook p.21), so a definition
+//! only says `up_to = true`.
+
+use serde::Deserialize;
+use std::sync::Arc;
+
+/// A sequence of steps, run in order.
+pub type Steps = Arc<[Step]>;
+
+fn no_steps() -> Steps {
+    Arc::from(Vec::new())
+}
+
+/// One card definition, shared by every printing whose name and text match.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardDef {
+    pub name: String,
+    /// The card text this definition implements, normalized by
+    /// `tcg_rules::catalog::effect_text`. A printing whose text differs is
+    /// not covered by this definition.
+    pub text: String,
+    #[serde(default)]
+    pub status: Status,
+    /// Notes for reviewers: rulings applied, open questions.
+    #[serde(default)]
+    pub notes: Vec<String>,
+    /// What playing the card does (Trainer cards).
+    #[serde(default)]
+    pub play: Option<Play>,
+    #[serde(default)]
+    pub abilities: Vec<Ability>,
+    #[serde(default)]
+    pub attacks: Vec<Attack>,
+    /// Special Energy behavior. Basic Energy needs no definition.
+    #[serde(default)]
+    pub energy: Option<EnergyDef>,
+}
+
+/// Whether a definition can be trusted (DESIGN.md §4.4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Tests pass and a person has reviewed them.
+    Implemented,
+    /// Drafted, tests may pass, not yet reviewed.
+    #[default]
+    Provisional,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Play {
+    /// Conditions that must hold to play the card at all.
+    #[serde(default)]
+    pub requires: Vec<Cond>,
+    /// Steps that must be fully payable to play the card, done first
+    /// ("You can use this card only if you discard 2 other cards").
+    #[serde(default = "no_steps")]
+    pub cost: Steps,
+    #[serde(default = "no_steps")]
+    pub steps: Steps,
+    /// Mutually exclusive modes ("Choose 1:"). When present, `steps` is
+    /// ignored and the player picks one mode whose `requires` hold.
+    #[serde(default)]
+    pub modes: Vec<Mode>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mode {
+    pub label: String,
+    #[serde(default)]
+    pub requires: Vec<Cond>,
+    pub steps: Steps,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ability {
+    pub name: String,
+    pub trigger: Trigger,
+    /// "Once during your turn" (per Pokémon).
+    #[serde(default)]
+    pub once_per_turn: bool,
+    /// "You can't use more than 1 <group> Ability each turn" (per player).
+    #[serde(default)]
+    pub limit_group: Option<String>,
+    #[serde(default)]
+    pub requires: Vec<Cond>,
+    #[serde(default = "no_steps")]
+    pub cost: Steps,
+    #[serde(default = "no_steps")]
+    pub steps: Steps,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trigger {
+    /// Used from the main phase.
+    Activated,
+    /// Offered once when the card is played from hand onto the Bench.
+    OnPlayToBench,
+    /// Offered once when the card is played from hand to evolve a Pokémon.
+    OnEvolveFromHand,
+    /// Always on. Answered through continuous-effect queries; not yet in the spike.
+    Passive,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Attack {
+    pub name: String,
+    #[serde(default = "no_steps")]
+    pub steps: Steps,
+    /// "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+    #[serde(default)]
+    pub ignore_defender_effects: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnergyDef {
+    pub provides: Provides,
+    /// "When you attach this card from your hand to a Pokémon, ..."
+    #[serde(default)]
+    pub on_attach_from_hand: Option<Triggered>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Triggered {
+    #[serde(default)]
+    pub requires: Vec<Cond>,
+    pub steps: Steps,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Provides {
+    Colorless,
+    Grass,
+    Fire,
+    Water,
+    Lightning,
+    Psychic,
+    Fighting,
+    Darkness,
+    Metal,
+    Dragon,
+    /// Every type, one at a time.
+    AnyType,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnergyType {
+    Colorless,
+    Grass,
+    Fire,
+    Water,
+    Lightning,
+    Psychic,
+    Fighting,
+    Darkness,
+    Metal,
+    Dragon,
+}
+
+/// One effect step.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Step {
+    /// Draw cards. Drawing past the end of the deck draws what is left (rulebook p.21).
+    Draw {
+        n: Amount,
+        #[serde(default)]
+        who: Who,
+    },
+    /// Draw until the hand has `hand` cards.
+    DrawUntil {
+        hand: u8,
+    },
+    /// Shuffle the hand into the deck.
+    ShuffleHandIntoDeck {
+        #[serde(default)]
+        who: Who,
+    },
+    ShuffleDeck,
+    /// Search a zone for cards matching `filter` and move them to `to`.
+    Search {
+        #[serde(default)]
+        from: Zone,
+        #[serde(default)]
+        filter: Filter,
+        max: Max,
+        #[serde(default)]
+        up_to: bool,
+        to: Dest,
+        #[serde(default)]
+        reveal: bool,
+        /// Chosen cards must all differ in this property.
+        #[serde(default)]
+        distinct: Option<Distinct>,
+    },
+    /// Search for one card per slot ("a Basic Pokémon, a Stage 1 Pokémon, and
+    /// a Stage 2 Pokémon"). Each slot may be left empty.
+    SearchEach {
+        #[serde(default)]
+        from: Zone,
+        slots: Vec<Filter>,
+        to: Dest,
+        #[serde(default)]
+        reveal: bool,
+    },
+    /// Look at the top `n` cards, take some, and deal with the rest.
+    LookTop {
+        n: u8,
+        pick: Pick,
+        rest: Rest,
+    },
+    /// Discard cards from a zone you choose from.
+    Discard {
+        #[serde(default = "zone_hand")]
+        from: Zone,
+        #[serde(default)]
+        filter: Filter,
+        max: Max,
+        #[serde(default)]
+        up_to: bool,
+        /// "any number": zero allowed even outside attacks.
+        #[serde(default)]
+        any_number: bool,
+    },
+    /// Move cards held from an earlier step (`to = "selection"`) somewhere.
+    MoveSelection {
+        count: u8,
+        to: Dest,
+    },
+    /// Attach every held card (`to = "selection"`) to one Pokémon.
+    AttachSelection {
+        to: Target,
+    },
+    /// Attach cards to a Pokémon.
+    Attach {
+        from: Zone,
+        #[serde(default)]
+        filter: Filter,
+        max: Max,
+        #[serde(default)]
+        up_to: bool,
+        to: Target,
+    },
+    /// Switch your Active Pokémon with one of your Benched Pokémon.
+    Switch {
+        #[serde(default)]
+        who: Who,
+    },
+    /// Evolve a Pokémon in play from a card in hand (Rare Candy).
+    EvolveFromHand {
+        #[serde(default)]
+        skip_stage_1: bool,
+    },
+    /// Shuffle this Pokémon and all attached cards into the deck.
+    ShuffleSelfIntoDeck,
+    /// Attack damage modifier, before Weakness and Resistance.
+    AddDamage {
+        amount: u16,
+        #[serde(default, rename = "if")]
+        cond: Option<Cond>,
+    },
+    /// Set attack damage ("If there is no Stadium in play, this attack does nothing").
+    SetDamage {
+        amount: u16,
+        #[serde(default, rename = "if")]
+        cond: Option<Cond>,
+    },
+    If {
+        #[serde(rename = "cond")]
+        cond: Cond,
+        then: Steps,
+        #[serde(default = "no_steps", rename = "else")]
+        otherwise: Steps,
+    },
+    /// A card implemented in Rust because the language can't express it
+    /// (DESIGN.md §4.3, layer 3). Listed in the coverage report.
+    Escape {
+        id: String,
+    },
+    /// Text not yet implemented. Running it stops the game as unsupported,
+    /// and the card counts as partial in coverage, never as blank.
+    Todo {
+        note: String,
+    },
+}
+
+impl Step {
+    /// Every step, including those nested in `if`.
+    pub fn walk<'a>(steps: &'a [Step], out: &mut Vec<&'a Step>) {
+        for s in steps {
+            out.push(s);
+            if let Step::If {
+                then, otherwise, ..
+            } = s
+            {
+                Step::walk(then, out);
+                Step::walk(otherwise, out);
+            }
+        }
+    }
+}
+
+impl CardDef {
+    /// Every step in the definition.
+    pub fn steps(&self) -> Vec<&Step> {
+        let mut out = Vec::new();
+        if let Some(p) = &self.play {
+            Step::walk(&p.cost, &mut out);
+            Step::walk(&p.steps, &mut out);
+            for m in &p.modes {
+                Step::walk(&m.steps, &mut out);
+            }
+        }
+        for a in &self.abilities {
+            Step::walk(&a.cost, &mut out);
+            Step::walk(&a.steps, &mut out);
+        }
+        for a in &self.attacks {
+            Step::walk(&a.steps, &mut out);
+        }
+        if let Some(t) = self
+            .energy
+            .as_ref()
+            .and_then(|e| e.on_attach_from_hand.as_ref())
+        {
+            Step::walk(&t.steps, &mut out);
+        }
+        out
+    }
+}
+
+fn one() -> u8 {
+    1
+}
+
+fn zone_hand() -> Zone {
+    Zone::Hand
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Max {
+    N(u8),
+    Any(AnyNumber),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnyNumber {
+    Any,
+}
+
+impl Max {
+    pub fn limit(self) -> usize {
+        match self {
+            Max::N(n) => n as usize,
+            Max::Any(_) => usize::MAX,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Amount {
+    Fixed(u8),
+    Cond {
+        #[serde(rename = "if")]
+        cond: Cond,
+        then: u8,
+        #[serde(rename = "else")]
+        otherwise: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Who {
+    #[default]
+    You,
+    Opponent,
+    Each,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Zone {
+    #[default]
+    Deck,
+    Hand,
+    Discard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dest {
+    Hand,
+    Bench,
+    Discard,
+    DeckBottom,
+    /// Held for a following `move_selection` or `attach` step.
+    Selection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Target {
+    /// The Pokémon using the ability or attack.
+    This,
+    /// One of your Pokémon, chosen.
+    YourPokemon,
+    YourBenched,
+    YourActive,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rest {
+    ShuffleIntoDeck,
+    DeckBottom,
+    Discard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Distinct {
+    EnergyType,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pick {
+    #[serde(default)]
+    pub filter: Filter,
+    pub max: Max,
+    #[serde(default)]
+    pub up_to: bool,
+    pub to: Dest,
+    #[serde(default)]
+    pub reveal: bool,
+}
+
+/// Conditions. All refer to the player using the effect unless `who` says otherwise.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Cond {
+    PrizesRemaining {
+        #[serde(default)]
+        who: Who,
+        #[serde(default)]
+        eq: Option<u8>,
+        #[serde(default)]
+        at_most: Option<u8>,
+    },
+    /// It is your first turn of the game.
+    YourFirstTurn,
+    /// The Pokémon using this moved from your Bench to the Active Spot this turn.
+    ThisMovedToActiveThisTurn,
+    ThisIsActive,
+    /// The previous step moved at least one card ("If you drew any cards in this way").
+    PreviousStepMovedAny,
+    /// The Pokémon being attached to matches (Energy `on_attach_from_hand`).
+    AttachTargetIs {
+        filter: Filter,
+    },
+    /// Your Active Pokémon has an Ability with this name.
+    ActiveHasAbility {
+        name: String,
+    },
+    DeckNotEmpty,
+    /// A zone of yours holds at least `at_least` matching cards.
+    Has {
+        zone: Zone,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        at_least: u8,
+    },
+    StadiumInPlay,
+    Not(Box<Cond>),
+}
+
+/// A card filter. Every field that is set must match; if `any_of` is
+/// non-empty, at least one of its filters must also match.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Filter {
+    #[serde(default)]
+    pub supertype: Option<Supertype>,
+    #[serde(default)]
+    pub trainer: Option<TrainerKind>,
+    #[serde(default)]
+    pub stage: Option<Stage>,
+    /// Stage 1 or Stage 2 ("Evolution Pokémon").
+    #[serde(default)]
+    pub evolution: Option<bool>,
+    #[serde(default)]
+    pub basic_energy: Option<bool>,
+    #[serde(default)]
+    pub energy_type: Option<EnergyType>,
+    #[serde(default)]
+    pub pokemon_type: Option<EnergyType>,
+    #[serde(default)]
+    pub max_hp: Option<u16>,
+    #[serde(default)]
+    pub rule_box: Option<bool>,
+    #[serde(default)]
+    pub ex: Option<bool>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub any_of: Vec<Filter>,
+}
+
+impl Filter {
+    /// True when the filter matches every card ("search your deck for a card").
+    pub fn is_any(&self) -> bool {
+        *self == Filter::default()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Supertype {
+    Pokemon,
+    Trainer,
+    Energy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrainerKind {
+    Item,
+    Supporter,
+    Stadium,
+    Tool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    Basic,
+    Stage1,
+    Stage2,
+}
+
+/// Parse one definition file. Unknown fields and steps are errors.
+pub fn parse(src: &str) -> Result<CardDef, String> {
+    toml::from_str(src).map_err(|e| e.to_string())
+}

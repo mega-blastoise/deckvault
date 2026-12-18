@@ -1,0 +1,10 @@
+name = "Enriching Energy"
+text = '''
+As long as this card is attached to a Pokémon, it provides Colorless Energy. When you attach this card from your hand to a Pokémon, draw 4 cards.'''
+status = "provisional"
+
+[energy]
+provides = "colorless"
+
+[energy.on_attach_from_hand]
+steps = [{ draw = { n = 4 } }]

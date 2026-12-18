@@ -1,0 +1,12 @@
+[package]
+name = "tcg-sim"
+description = "Runners: goldfish setup simulation, coverage, throughput."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+tcg-rules.workspace = true
+tcg-effects.workspace = true
+tcg-cards.workspace = true

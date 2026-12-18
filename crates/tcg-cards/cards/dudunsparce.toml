@@ -1,0 +1,14 @@
+name = "Dudunsparce"
+text = '''
+Ability Run Away Draw: Once during your turn, you may draw 3 cards. If you drew any cards in this way, shuffle this Pokémon and all attached cards into your deck.
+Attack Land Crush [Colorless,Colorless,Colorless] 90:'''
+status = "provisional"
+
+[[abilities]]
+name = "Run Away Draw"
+trigger = "activated"
+once_per_turn = true
+steps = [
+  { draw = { n = 3 } },
+  { if = { cond = "previous_step_moved_any", then = ["shuffle_self_into_deck"] } },
+]

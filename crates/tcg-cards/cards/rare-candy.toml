@@ -1,0 +1,8 @@
+name = "Rare Candy"
+text = '''
+Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that evolves from that Pokémon, put that card onto the Basic Pokémon to evolve it, skipping the Stage 1. You can't use this card during your first turn or on a Basic Pokémon that was put into play this turn.'''
+status = "provisional"
+
+[play]
+requires = [{ not = "your_first_turn" }]
+steps = [{ evolve_from_hand = { skip_stage_1 = true } }]

@@ -1,0 +1,25 @@
+# Most common valid alakazam-dudunsparce list in the catalog, 90 days to 2026-12-17. Format: quantity tcg-data-id
+1 me2pt5-142
+4 me2pt5-184
+2 me2pt5-76
+1 me4-82
+1 sv10-168
+3 sv9-120
+3 sv9-151
+2 swsh12pt5-156
+2 me1-114
+2 me1-125
+4 me1-54
+4 me1-55
+3 me1-56
+3 me2-85
+4 me2-87
+3 me2-94
+4 me3-81
+4 me3-88
+1 sv6pt5-40
+1 sv8-191
+2 sv5-129
+1 sv5-161
+1 sv5-78
+4 rsv10pt5-84

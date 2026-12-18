@@ -1,0 +1,10 @@
+name = "Buddy-Buddy Poffin"
+text = '''
+Search your deck for up to 2 Basic Pokémon with 70 HP or less and put them onto your Bench. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search = { filter = { stage = "basic", max_hp = 70 }, max = 2, up_to = true, to = "bench" } },
+  "shuffle_deck",
+]

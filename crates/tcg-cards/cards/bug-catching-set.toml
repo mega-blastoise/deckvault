@@ -1,0 +1,9 @@
+name = "Bug Catching Set"
+text = '''
+Look at the top 7 cards of your deck. You may reveal up to 2 in any combination of Grass Pokémon and Basic Grass Energy cards you find there and put them into your hand. Shuffle the other cards back into your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { look_top = { n = 7, pick = { filter = { any_of = [{ pokemon_type = "grass" }, { basic_energy = true, energy_type = "grass" }] }, max = 2, up_to = true, to = "hand", reveal = true }, rest = "shuffle_into_deck" } },
+]

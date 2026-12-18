@@ -1,0 +1,20 @@
+name = "Fan Rotom"
+text = '''
+Ability Fan Call: Once during your first turn, you may search your deck for up to 3 Colorless Pokémon with 100 HP or less, reveal them, and put them into your hand. Then, shuffle your deck. You can't use more than 1 Fan Call Ability during your turn.
+Attack Assault Landing [Colorless] 70: If there is no Stadium in play, this attack does nothing.'''
+status = "provisional"
+
+[[abilities]]
+name = "Fan Call"
+trigger = "activated"
+once_per_turn = true
+limit_group = "Fan Call"
+requires = ["your_first_turn"]
+steps = [
+  { search = { filter = { pokemon_type = "colorless", max_hp = 100 }, max = 3, up_to = true, to = "hand", reveal = true } },
+  "shuffle_deck",
+]
+
+[[attacks]]
+name = "Assault Landing"
+steps = [{ set_damage = { amount = 0, if = { not = "stadium_in_play" } } }]

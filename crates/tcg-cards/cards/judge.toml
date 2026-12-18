@@ -1,0 +1,10 @@
+name = "Judge"
+text = '''
+Each player shuffles their hand into their deck and draws 4 cards.'''
+status = "provisional"
+
+[play]
+steps = [
+  { shuffle_hand_into_deck = { who = "each" } },
+  { draw = { n = 4, who = "each" } },
+]

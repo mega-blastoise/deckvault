@@ -1,0 +1,20 @@
+[package]
+name = "tcg-rules"
+description = "Rules core: state, zones, turn structure, decisions, and the effect interpreter."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+tcg-effects.workspace = true
+tcg-cards.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rusqlite = { workspace = true, optional = true }
+
+[features]
+default = ["sqlite"]
+sqlite = ["dep:rusqlite"]
