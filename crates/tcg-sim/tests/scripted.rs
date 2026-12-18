@@ -414,3 +414,32 @@ fn lillie_on_turn_1_going_second() {
         .build();
     assert_eq!(first_trainer(&mut g), "Lillie's Determination");
 }
+
+#[test]
+fn ultra_ball_keeps_the_best_supporter() {
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[])
+        .hand(&[ULTRA_BALL, LILLIE, HILDA, PSY])
+        .deck(&[LOPUNNY, GENESECT, PSY])
+        .turn(3)
+        .build();
+    play(&mut g, "Ultra Ball");
+    let mut d = picks(&g, &mut scripted());
+    d.sort();
+    assert_eq!(d, ["Hilda", "Psychic Energy"]);
+}
+
+#[test]
+fn ultra_ball_finds_the_main_attacker_once_it_can_evolve() {
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[PSY])
+        .hand(&[ULTRA_BALL, PSY, PSY])
+        .deck(&[LOPUNNY, GENESECT, PSY])
+        .turn(3)
+        .build();
+    // Two other cards in hand: the discard is forced.
+    play(&mut g, "Ultra Ball");
+    assert_eq!(picks(&g, &mut scripted()), ["Mega Lopunny ex"]);
+}

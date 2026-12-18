@@ -403,8 +403,15 @@ impl Scripted {
                 }
                 Some(r) => {
                     let from = info.evolves_from.as_deref().unwrap_or("");
-                    let ready = Self::in_play(obs, from) > 0 || in_hand(from) > 0;
+                    let in_play = Self::in_play(obs, from) > 0;
+                    let ready = in_play || in_hand(from) > 0;
                     let held = in_hand(&info.name) as i32;
+                    // The main attacker, evolvable now: ahead of filling the
+                    // Bench (turn 3 Ultra Ball takes Mega Lopunny ex, not
+                    // Genesect).
+                    if r == 0 && in_play && held == 0 && obs.turns_taken() >= 2 {
+                        return 105;
+                    }
                     (if ready { 80 } else { 30 }) - 5 * r - 40 * held
                 }
                 None => -20,
@@ -412,10 +419,13 @@ impl Scripted {
             Kind::Trainer(TrainerKind::Supporter) => {
                 match rank(&self.plan.supporters, &info.name) {
                     Some(r) => {
-                        let have = obs
-                            .hand()
-                            .iter()
-                            .any(|&h| obs.info(h).kind == Kind::Trainer(TrainerKind::Supporter));
+                        // Excess only behind a better (or equal, earlier)
+                        // plan Supporter in hand: discarding keeps the best.
+                        let have = obs.hand().iter().chain(picked).any(|&h| {
+                            h != c
+                                && rank(&self.plan.supporters, &obs.info(h).name)
+                                    .is_some_and(|q| q < r || (q == r && h < c))
+                        });
                         if have {
                             5
                         } else {
