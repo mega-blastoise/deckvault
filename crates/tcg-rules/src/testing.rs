@@ -35,9 +35,11 @@ pub struct Board {
     cat: Arc<Catalog>,
     cards: Vec<(CardIdx, u8)>,
     me: Player,
+    opponent: Player,
     turns_taken: u16,
     first: u8,
     next_slot: u32,
+    goldfish: bool,
 }
 
 impl Default for Board {
@@ -46,25 +48,33 @@ impl Default for Board {
             cat: catalog(),
             cards: Vec::new(),
             me: Player::default(),
+            opponent: Player::default(),
             turns_taken: 2,
             first: 0,
             next_slot: 1,
+            goldfish: true,
         }
     }
 }
 
 impl Board {
     fn inst(&mut self, id: &str) -> Inst {
+        self.inst_for(0, id)
+    }
+    fn inst_for(&mut self, owner: u8, id: &str) -> Inst {
         let i = self
             .cat
             .idx(id)
             .unwrap_or_else(|| panic!("card {id} is not in the fixture catalog"));
-        self.cards.push((i, 0));
+        self.cards.push((i, owner));
         (self.cards.len() - 1) as Inst
     }
     fn slot(&mut self, id: &str, energy: &[&str]) -> Slot {
-        let top = self.inst(id);
-        let energy = energy.iter().map(|e| self.inst(e)).collect();
+        self.slot_for(0, id, energy)
+    }
+    fn slot_for(&mut self, owner: u8, id: &str, energy: &[&str]) -> Slot {
+        let top = self.inst_for(owner, id);
+        let energy = energy.iter().map(|e| self.inst_for(owner, e)).collect();
         let s = Slot {
             id: self.next_slot,
             stack: vec![top],
@@ -98,6 +108,37 @@ impl Board {
             .or(self.me.active.as_mut())
             .unwrap();
         s.stack.push(c);
+        self
+    }
+    /// Put damage on the last-added Benched Pokémon (or the Active if none).
+    pub fn damage(mut self, amount: u16) -> Self {
+        let s = self
+            .me
+            .bench
+            .last_mut()
+            .or(self.me.active.as_mut())
+            .unwrap();
+        s.damage = amount;
+        self
+    }
+    /// Put a Pokémon on the opponent's Bench.
+    pub fn opponent_bench(mut self, id: &str) -> Self {
+        let s = self.slot_for(1, id, &[]);
+        self.opponent.bench.push(s);
+        self
+    }
+    /// Give the opponent `n` Prize cards.
+    pub fn opponent_prizes(mut self, n: usize) -> Self {
+        for _ in 0..n {
+            let c = self.inst_for(1, "swsh12pt5-152");
+            self.opponent.prizes.push(c);
+        }
+        self
+    }
+    /// A two-player game: opponent-only text stops the game instead of
+    /// being skipped.
+    pub fn two_player(mut self) -> Self {
+        self.goldfish = false;
         self
     }
     pub fn hand(mut self, ids: &[&str]) -> Self {
@@ -139,14 +180,14 @@ impl Board {
     }
     pub fn build(self) -> Game {
         let opts = Options {
-            goldfish: true,
+            goldfish: self.goldfish,
             max_turns: 0,
             check_invariants: true,
         };
         Game::from_board(
             self.cat,
             self.cards,
-            [self.me, Player::default()],
+            [self.me, self.opponent],
             self.turns_taken,
             self.first,
             opts,

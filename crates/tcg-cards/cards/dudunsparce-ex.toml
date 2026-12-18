@@ -1,0 +1,13 @@
+name = "Dudunsparce ex"
+text = '''
+Attack Tenacious Tail [Colorless] 60×: This attack does 60 damage for each of your opponent's Pokémon ex in play.
+Attack Destructive Drill [Colorless,Colorless,Colorless] 150: This attack's damage isn't affected by any effects on your opponent's Active Pokémon.'''
+status = "provisional"
+
+[[attacks]]
+name = "Tenacious Tail"
+steps = [{ damage_per = { amount = 60, count = { in_play = { who = "opponent", filter = { ex = true } } } } }]
+
+[[attacks]]
+name = "Destructive Drill"
+ignore_defender_effects = true

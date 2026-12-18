@@ -1,0 +1,8 @@
+name = "Mist Energy"
+text = '''
+As long as this card is attached to a Pokémon, it provides Colorless Energy. Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon this card is attached to. (Existing effects are not removed. Damage is not an effect.)'''
+status = "provisional"
+continuous = [{ todo = { note = "Prevent effects of the opponent's attacks on the Pokémon this is attached to", needs = "opponent" } }]
+
+[energy]
+provides = "colorless"

@@ -1,0 +1,8 @@
+name = "Special Red Card"
+text = '''
+You can use this card only if your opponent has 3 or fewer Prize cards remaining. Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any cards on the bottom of their deck in this way, they draw 3 cards.'''
+status = "provisional"
+
+[play]
+requires = [{ prizes_remaining = { who = "opponent", at_most = 3 } }]
+steps = [{ todo = { note = "Opponent puts hand on the bottom of their deck and, if any, draws 3", needs = "opponent" } }]

@@ -1,0 +1,10 @@
+name = "Lillie's Clefairy ex"
+text = '''
+Ability Fairy Zone: The Weakness of each of your opponent's Dragon Pokémon in play is now Psychic. (Apply Weakness as ×2.)
+Attack Full Moon Rondo [Psychic,Colorless] 20+: This attack does 20 more damage for each Benched Pokémon (both yours and your opponent's).'''
+status = "provisional"
+continuous = [{ todo = { note = "Fairy Zone: opponent's Dragon Pokémon have Psychic Weakness", needs = "opponent" } }]
+
+[[attacks]]
+name = "Full Moon Rondo"
+steps = [{ damage_per = { amount = 20, count = { benched = { who = "each" } }, add = true } }]

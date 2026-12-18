@@ -1,0 +1,8 @@
+name = "Stunfisk"
+text = '''
+Attack Pouncing Trap [Lightning] 30: During your opponent's next turn, the Defending Pokémon can't retreat. During your next turn, the Defending Pokémon takes 100 more damage from attacks (after applying Weakness and Resistance).'''
+status = "provisional"
+
+[[attacks]]
+name = "Pouncing Trap"
+steps = [{ todo = { note = "Defending Pokémon can't retreat; takes 100 more damage during your next turn", needs = "opponent" } }]

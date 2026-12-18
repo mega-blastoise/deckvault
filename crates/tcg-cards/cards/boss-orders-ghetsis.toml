@@ -1,0 +1,7 @@
+name = "Boss's Orders (Ghetsis)"
+text = '''
+Switch in 1 of your opponent's Benched Pokémon to the Active Spot.'''
+status = "provisional"
+
+[play]
+steps = [{ switch = { who = "opponent" } }]

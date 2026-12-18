@@ -8,7 +8,9 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tcg_effects::{CardDef, EnergyType, Filter, Stage, Status, Supertype, TrainerKind, Trigger};
+use tcg_effects::{
+    CardDef, EnergyType, Filter, Needs, Stage, Status, Supertype, TrainerKind, Trigger,
+};
 
 /// A tcg-data card record (`cards.data`), the fields the engine reads.
 #[derive(Debug, Clone, Deserialize)]
@@ -92,6 +94,8 @@ pub struct CardInfo {
     pub retreat: u8,
     pub rule_box: bool,
     pub ex: bool,
+    /// Mega Evolution Pokémon.
+    pub mega: bool,
     /// Basic Energy type.
     pub energy_type: Option<EnergyType>,
     pub attacks: Vec<AttackInfo>,
@@ -99,6 +103,9 @@ pub struct CardInfo {
     pub text: String,
     pub def: Option<Arc<CardDef>>,
     pub coverage: Coverage,
+    /// Has unimplemented text that only acts on an opponent. Complete for
+    /// goldfish games; must be implemented before two-player games (Phase 2).
+    pub opponent_pending: bool,
 }
 
 impl CardInfo {
@@ -263,14 +270,10 @@ impl Catalog {
             || (r.supertype != "Pokémon"
                 && !text.is_empty()
                 && kind != Kind::Energy { basic: true });
+        let todos = def.as_ref().map(|d| d.todos()).unwrap_or_default();
+        let opponent_pending = todos.iter().any(|t| t.1 == Needs::Opponent);
         let coverage = match &def {
-            Some(d)
-                if d.steps()
-                    .iter()
-                    .any(|s| matches!(s, tcg_effects::Step::Todo { .. })) =>
-            {
-                Coverage::Partial
-            }
+            Some(_) if todos.iter().any(|t| t.1 == Needs::Any) => Coverage::Partial,
             Some(d) if d.status == Status::Implemented => Coverage::Implemented,
             Some(_) => Coverage::Provisional,
             None if !has_text => Coverage::Vanilla,
@@ -294,6 +297,7 @@ impl Catalog {
             retreat: r.converted_retreat_cost.unwrap_or(0),
             rule_box: r.supertype == "Pokémon" && r.rules.as_ref().is_some_and(|x| !x.is_empty()),
             ex: has("ex"),
+            mega: has("MEGA"),
             energy_type: basic_type,
             attacks: r
                 .attacks
@@ -319,6 +323,7 @@ impl Catalog {
             text,
             def,
             coverage,
+            opponent_pending,
         })
     }
 
@@ -400,6 +405,7 @@ impl Catalog {
             && f.max_hp.is_none_or(|h| c.is_pokemon() && c.hp <= h)
             && f.rule_box.is_none_or(|r| c.rule_box == r)
             && f.ex.is_none_or(|e| c.ex == e)
+            && f.mega.is_none_or(|m| c.mega == m)
             && f.name.as_ref().is_none_or(|n| &c.name == n);
         ok && (f.any_of.is_empty() || f.any_of.iter().any(|g| self.matches(i, g)))
     }

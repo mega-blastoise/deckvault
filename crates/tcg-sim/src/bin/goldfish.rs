@@ -70,19 +70,32 @@ fn main() {
         .collect();
     assert_eq!(deck.len(), 60, "deck has {} cards", deck.len());
 
-    println!("Coverage ({} distinct):", coverage(&cat, &deck).len());
-    for (name, cov, q) in coverage(&cat, &deck) {
-        if cov != Coverage::Vanilla {
-            println!("  {cov:?}\t{q} {name}");
+    let cov = coverage(&cat, &deck);
+    println!("Coverage ({} distinct):", cov.len());
+    for (name, level, q) in &cov {
+        if *level != Coverage::Vanilla {
+            let pending = deck
+                .iter()
+                .any(|&c| cat.get(c).name == *name && cat.get(c).opponent_pending);
+            let note = if pending {
+                "\t(opponent-only text not yet implemented; complete for goldfish)"
+            } else {
+                ""
+            };
+            println!("  {level:?}\t{q} {name}{note}");
         }
     }
-    let missing = coverage(&cat, &deck)
+    let missing = cov
         .iter()
         .filter(|c| matches!(c.1, Coverage::Missing | Coverage::Partial))
         .map(|c| c.2)
         .sum::<usize>();
-    println!("  {missing} of 60 cards missing or partial. Trainers without a definition are never played; Pokémon");
-    println!("  without one are played without their Ability and attack effects. Results understate the deck.\n");
+    println!("  {missing} of 60 cards missing or partial.");
+    if missing > 0 {
+        println!("  Trainers without a definition are never played; Pokémon without one are played without");
+        println!("  their Ability and attack effects. Results may understate the deck.");
+    }
+    println!("  The goldfish player's sequencing is a generic heuristic, not your deck plan.\n");
 
     for first in [true, false] {
         let t0 = Instant::now();

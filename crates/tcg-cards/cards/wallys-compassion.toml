@@ -1,0 +1,11 @@
+name = "Wally's Compassion"
+text = '''
+Heal all damage from 1 of your Mega Evolution Pokémon ex. If you healed any damage in this way, put all Energy attached to that Pokémon into your hand.'''
+status = "provisional"
+notes = ["Ruling needed: whether it can be played when no Mega Evolution Pokémon ex has damage. The engine allows it if one is in play."]
+
+[play]
+steps = [
+  { heal = { filter = { mega = true, ex = true }, amount = "any" } },
+  { if = { cond = "previous_step_moved_any", then = [{ return_attached_energy = { to = "hand" } }] } },
+]

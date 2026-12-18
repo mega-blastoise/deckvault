@@ -131,6 +131,9 @@ pub enum Event {
     Attacked {
         player: u8,
         slot: SlotId,
+        /// The card whose attack was used: the attacker, or the Benched
+        /// Pokémon whose attack was copied (Mew ex's Memory Helix).
+        card: CardIdx,
         attack: u8,
         damage: u16,
         turn: u16,
@@ -141,13 +144,18 @@ pub enum Event {
     },
 }
 
-/// Card-count, zone-size and structure checks (DESIGN.md §5).
-pub fn check_invariants(players: &[Player; 2], deck_sizes: [usize; 2]) -> Result<(), String> {
+/// Card-count, zone-size and structure checks (DESIGN.md §5). `stadium` is
+/// the owner of the Stadium in play, if any.
+pub fn check_invariants(
+    players: &[Player; 2],
+    deck_sizes: [usize; 2],
+    stadium: Option<u8>,
+) -> Result<(), String> {
     for (p, pl) in players.iter().enumerate() {
-        if pl.card_count() != deck_sizes[p] {
+        let count = pl.card_count() + usize::from(stadium == Some(p as u8));
+        if count != deck_sizes[p] {
             return Err(format!(
-                "player {p}: {} cards, expected {}",
-                pl.card_count(),
+                "player {p}: {count} cards, expected {}",
                 deck_sizes[p]
             ));
         }
