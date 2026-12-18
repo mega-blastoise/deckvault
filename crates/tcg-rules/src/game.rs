@@ -91,6 +91,9 @@ pub enum Outcome {
     Stopped,
     /// The engine hit something it can't run (an unimplemented escape hatch).
     Unsupported(String),
+    /// Both players won at the same moment, each in the same number of ways;
+    /// the rulebook calls for a tiebreaker game.
+    Tie,
 }
 
 #[derive(Debug, Clone)]
@@ -220,6 +223,10 @@ pub struct Game {
     deck_sizes: [usize; 2],
     actions_this_turn: u32,
     decklists: [Vec<CardIdx>; 2],
+    /// An attack finished: end the turn once new Active Pokémon are chosen.
+    end_turn_pending: bool,
+    /// Players who must choose a new Active Pokémon after a Knock Out.
+    replace_active: [bool; 2],
 }
 
 const MAX_ACTIONS_PER_TURN: u32 = 400;
@@ -291,6 +298,8 @@ impl Game {
             deck_sizes,
             actions_this_turn: 0,
             decklists: decks,
+            end_turn_pending: false,
+            replace_active: [false; 2],
         };
         g.advance();
         g
@@ -339,6 +348,8 @@ impl Game {
             deck_sizes,
             actions_this_turn: 0,
             decklists,
+            end_turn_pending: false,
+            replace_active: [false; 2],
         };
         g.advance();
         g
@@ -390,14 +401,26 @@ impl Game {
                 self.run_frames();
                 continue;
             }
-            // Between effects: replace a missing Active, then offer triggers.
+            // Between effects: replace a missing Active, offer triggers, then
+            // end the turn if an attack finished.
             if let Phase::Main = self.phase {
                 let p = self.current;
                 if self.lost_active(p) {
                     continue;
                 }
+                if self.replace_active[1 - p as usize] {
+                    self.replace_active[1 - p as usize] = false;
+                    if self.lost_active(1 - p) {
+                        continue;
+                    }
+                }
                 if let Some(q) = self.queued.pop() {
                     self.offer_trigger(q);
+                    continue;
+                }
+                if self.end_turn_pending {
+                    self.end_turn_pending = false;
+                    self.end_turn();
                     continue;
                 }
             }
@@ -1416,8 +1439,122 @@ impl Game {
                     damage: ctx.damage,
                     turn: self.turn,
                 });
-                self.end_turn();
+                self.damage_defender(ctx.player, slot, ctx.damage);
+                self.check_knockouts();
+                if self.outcome.is_none() {
+                    self.end_turn_pending = true;
+                }
             }
+        }
+    }
+
+    // ─────────────────────── damage and Knock Outs (rulebook p.13, p.20) ───────────────────────
+
+    /// Put an attack's damage on the opponent's Active Pokémon: apply
+    /// Weakness (×2), then Resistance, and place nothing if 0 or less.
+    /// `damage` already includes the attacker's own modifiers (steps 1–2).
+    fn damage_defender(&mut self, p: u8, attacker: SlotId, damage: u16) {
+        if damage == 0 {
+            return;
+        }
+        let o = 1 - p as usize;
+        let Some(def) = &self.players[o].active else {
+            return;
+        };
+        let atype = self.players[p as usize]
+            .slots()
+            .find(|s| s.id == attacker)
+            .and_then(|s| self.info(s.top()).ptype);
+        let dinfo = self.info(def.top());
+        let mut d = i32::from(damage);
+        if atype.is_some() && dinfo.weakness == atype {
+            d *= 2;
+        }
+        if let Some((t, amount)) = dinfo.resistance {
+            if Some(t) == atype {
+                d -= i32::from(amount);
+            }
+        }
+        // Step 5, effects on the Defending Pokémon: none implemented yet.
+        if d <= 0 {
+            return;
+        }
+        let def = self.players[o].active.as_mut().unwrap();
+        def.damage += d as u16;
+        let slot = def.id;
+        self.log.push(Event::Damaged {
+            player: o as u8,
+            slot,
+            amount: d as u16,
+            turn: self.turn,
+        });
+    }
+
+    /// Knock Out every Pokémon whose damage reaches its HP, give Prize cards,
+    /// and decide the game if someone won (rulebook: "What if both players
+    /// win at the same time?").
+    fn check_knockouts(&mut self) {
+        let mut took = [false; 2];
+        let mut lost_active = [false; 2];
+        for q in [self.current, 1 - self.current] {
+            let out: Vec<SlotId> = self.players[q as usize]
+                .slots()
+                .filter(|s| s.damage > 0 && s.damage >= self.max_hp(s))
+                .map(|s| s.id)
+                .collect();
+            for id in out {
+                let pl = &mut self.players[q as usize];
+                let slot = if pl.active.as_ref().is_some_and(|a| a.id == id) {
+                    lost_active[q as usize] = true;
+                    pl.active.take().unwrap()
+                } else {
+                    let i = pl.bench.iter().position(|s| s.id == id).unwrap();
+                    pl.bench.remove(i)
+                };
+                let top = self.idx(slot.top());
+                let value = self.info(slot.top()).prize_value as usize;
+                self.players[q as usize].discard.extend(slot.cards());
+                self.log.push(Event::KnockedOut {
+                    player: q,
+                    slot: id,
+                    card: top,
+                    turn: self.turn,
+                });
+                let w = 1 - q as usize;
+                let taker = &mut self.players[w];
+                let n = value.min(taker.prizes.len());
+                if n > 0 {
+                    let at = taker.prizes.len() - n;
+                    let taken: Vec<Inst> = taker.prizes.drain(at..).collect();
+                    taker.hand.extend(taken);
+                    took[w] = true;
+                    self.log.push(Event::TookPrizes {
+                        player: w as u8,
+                        n: n as u8,
+                        turn: self.turn,
+                    });
+                }
+            }
+        }
+        let mut wins = [0u8; 2];
+        for w in 0..2 {
+            let o = 1 - w;
+            if took[w] && self.players[w].prizes.is_empty() {
+                wins[w] += 1;
+            }
+            let other = &self.players[o];
+            if lost_active[o] && other.active.is_none() && other.bench.is_empty() {
+                wins[w] += 1;
+            }
+        }
+        self.outcome = match wins[0].cmp(&wins[1]) {
+            std::cmp::Ordering::Greater => Some(Outcome::Winner(0)),
+            std::cmp::Ordering::Less => Some(Outcome::Winner(1)),
+            std::cmp::Ordering::Equal if wins[0] > 0 => Some(Outcome::Tie),
+            std::cmp::Ordering::Equal => None,
+        };
+        for (r, lost) in self.replace_active.iter_mut().zip(lost_active) {
+            *r |= lost;
         }
     }
 

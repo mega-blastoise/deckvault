@@ -144,6 +144,26 @@ pub enum Event {
         player: u8,
         slot: SlotId,
     },
+    /// Damage from an attack placed on `player`'s Pokémon, after Weakness
+    /// and Resistance.
+    Damaged {
+        player: u8,
+        slot: SlotId,
+        amount: u16,
+        turn: u16,
+    },
+    KnockedOut {
+        player: u8,
+        slot: SlotId,
+        /// The Knocked Out Pokémon (top of its stack).
+        card: CardIdx,
+        turn: u16,
+    },
+    TookPrizes {
+        player: u8,
+        n: u8,
+        turn: u16,
+    },
 }
 
 /// Card-count, zone-size and structure checks (DESIGN.md §5). `stadium` is

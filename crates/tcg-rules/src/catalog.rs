@@ -35,6 +35,18 @@ pub struct CardData {
     pub attacks: Option<Vec<AttackData>>,
     #[serde(default)]
     pub rules: Option<Vec<String>>,
+    #[serde(default)]
+    pub weaknesses: Option<Vec<TypeValue>>,
+    #[serde(default)]
+    pub resistances: Option<Vec<TypeValue>>,
+}
+
+/// A Weakness or Resistance entry: a type and a value such as "×2" or "-30".
+#[derive(Debug, Clone, Deserialize)]
+pub struct TypeValue {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub value: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -96,6 +108,12 @@ pub struct CardInfo {
     pub ex: bool,
     /// Mega Evolution Pokémon.
     pub mega: bool,
+    /// Prize cards the opponent takes when this Pokémon is Knocked Out.
+    pub prize_value: u8,
+    /// Weakness (×2) to this type.
+    pub weakness: Option<EnergyType>,
+    /// Resistance: damage from this type is reduced by the amount.
+    pub resistance: Option<(EnergyType, u16)>,
     /// Basic Energy type.
     pub energy_type: Option<EnergyType>,
     pub attacks: Vec<AttackInfo>,
@@ -298,6 +316,29 @@ impl Catalog {
             rule_box: r.supertype == "Pokémon" && r.rules.as_ref().is_some_and(|x| !x.is_empty()),
             ex: has("ex"),
             mega: has("MEGA"),
+            // Rulebook: Mega Evolution Pokémon ex, VMAX, TAG TEAM and V-UNION
+            // give up 3; ex, EX, GX, V and VSTAR give up 2.
+            prize_value: if (has("MEGA") && has("ex"))
+                || has("VMAX")
+                || has("TAG TEAM")
+                || has("V-UNION")
+            {
+                3
+            } else if has("ex") || has("EX") || has("GX") || has("V") || has("VSTAR") {
+                2
+            } else {
+                1
+            },
+            weakness: r
+                .weaknesses
+                .iter()
+                .flatten()
+                .find(|w| w.value == "×2")
+                .and_then(|w| energy_type(&w.kind)),
+            resistance: r.resistances.iter().flatten().find_map(|w| {
+                let amount = w.value.strip_prefix('-')?.parse().ok()?;
+                Some((energy_type(&w.kind)?, amount))
+            }),
             energy_type: basic_type,
             attacks: r
                 .attacks
