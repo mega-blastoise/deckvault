@@ -2,6 +2,6 @@ name = "Battle Cage"
 text = '''
 Prevent all damage counters from being placed on Benched Pokémon (both yours and your opponent's) by effects of attacks and Abilities from the opponent's Pokémon. (Damage from attacks is still taken.)'''
 status = "provisional"
-continuous = [{ todo = { note = "Prevent damage counters on Benched Pokémon from the opponent's attack and Ability effects", needs = "opponent" } }]
+continuous = ["prevent_bench_counters"]
 
 [play]

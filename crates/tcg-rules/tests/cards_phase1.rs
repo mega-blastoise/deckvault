@@ -241,7 +241,8 @@ fn battle_cage_stays_in_play_once() {
         Some("Battle Cage".into())
     );
     assert!(!can_play(&g, "Battle Cage"));
-    assert!(opponent_pending(BATTLE_CAGE));
+    // Phase 2 implemented its effect (tests/bench_damage.rs).
+    assert!(!opponent_pending(BATTLE_CAGE));
 }
 
 #[test]
@@ -396,9 +397,13 @@ fn mew_teleportation_burst_may_switch() {
 
 #[test]
 fn opponent_only_pokemon_are_complete_for_goldfish() {
-    for id in [MUNKIDORI, STUNFISK, SHAYMIN, GENESECT] {
+    for id in [STUNFISK, GENESECT] {
         assert_eq!(coverage(id), Coverage::Provisional, "{id}");
         assert!(opponent_pending(id), "{id}");
+    }
+    // Implemented in Phase 2 (tests/bench_damage.rs).
+    for id in [MUNKIDORI, SHAYMIN] {
+        assert!(!opponent_pending(id), "{id}");
     }
 }
 

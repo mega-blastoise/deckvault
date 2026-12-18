@@ -1,0 +1,16 @@
+name = "Fezandipiti ex"
+text = '''
+Ability Flip the Script: Once during your turn, if any of your Pokémon were Knocked Out during your opponent's last turn, you may draw 3 cards. You can't use more than 1 Flip the Script Ability each turn.
+Attack Cruel Arrow [Colorless,Colorless,Colorless] : This attack does 100 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)'''
+
+[[abilities]]
+name = "Flip the Script"
+trigger = "activated"
+once_per_turn = true
+limit_group = "Flip the Script"
+requires = ["knocked_out_last_turn"]
+steps = [{ draw = { n = 3 } }]
+
+[[attacks]]
+name = "Cruel Arrow"
+steps = [{ damage_opponent_pokemon = { amount = 100 } }]
