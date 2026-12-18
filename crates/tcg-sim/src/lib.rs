@@ -289,6 +289,7 @@ impl Goldfish {
                 {
                     72
                 } else if active_dmg == 0
+                    && Self::best_benched_damage(obs) == 0
                     && obs.retreat_cost(active?) == 0
                     && Self::active_only_ability(obs, s)
                     && !Self::active_only_ability(obs, active?)
@@ -471,12 +472,27 @@ impl Goldfish {
 
     /// The opponent's Benched Pokémon worth bringing up: one your Active
     /// can Knock Out this turn, most Prize cards first.
+    /// Not worth it when the Defending Pokémon is a Knock Out for as many
+    /// Prize cards. Among equals, the one with the most Energy, then the
+    /// strongest attacker (a Dragapult ex over a Meowth ex).
     fn gust_target(obs: &Observation) -> Option<tcg_rules::SlotId> {
         let dmg = Self::damage(obs, obs.active(obs.me)?, false);
+        let ko = |s: &Slot| obs.max_hp(s).saturating_sub(s.damage) <= dmg;
+        let active_prizes = obs
+            .active(1 - obs.me)
+            .filter(|s| ko(s))
+            .map_or(0, |s| obs.info(s.top()).prize_value);
         obs.bench(1 - obs.me)
             .iter()
-            .filter(|s| obs.max_hp(s).saturating_sub(s.damage) <= dmg)
-            .max_by_key(|s| (obs.info(s.top()).prize_value, s.damage))
+            .filter(|s| ko(s) && obs.info(s.top()).prize_value > active_prizes)
+            .max_by_key(|s| {
+                (
+                    obs.info(s.top()).prize_value,
+                    s.energy.len(),
+                    Self::top_attack(obs, s),
+                    s.damage,
+                )
+            })
             .map(|s| s.id)
     }
 
@@ -605,7 +621,21 @@ impl Player for Goldfish {
                 vec![best]
             }
             Prompt::NewActive | Prompt::SwitchTarget => {
-                Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
+                // Most damage now; when nothing can attack, the one closest
+                // to its strongest attack.
+                Self::best_slot(obs, d, |s| {
+                    let prov = obs.provided(s);
+                    let short = obs
+                        .info(s.top())
+                        .attacks
+                        .iter()
+                        .map(|a| Self::energy_short(&a.cost, &prov))
+                        .min()
+                        .unwrap_or(9) as i32;
+                    Self::damage(obs, s, true) as i32 * 1000
+                        + (9 - short.min(9)) * 50
+                        + (Self::top_attack(obs, s) / 10) as i32
+                })
             }
             Prompt::AttachTarget => {
                 // One Energy short of an attack first (the Active Pokémon,
