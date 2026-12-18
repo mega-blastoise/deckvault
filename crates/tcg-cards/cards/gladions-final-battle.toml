@@ -1,0 +1,8 @@
+name = "Gladion's Final Battle"
+text = '''
+You can use this card only when it is the last card in your hand. During this turn, attacks used by your Pokémon that don't have a Rule Box do 80 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance). (Pokémon ex, Pokémon V_atk, etc. have Rule Boxes.)'''
+status = "provisional"
+
+[play]
+requires = ["last_card_in_hand"]
+steps = [{ next_turn = { effect = { attacks_do_more = { amount = 80, no_rule_box = true } }, during = "this_turn" } }]

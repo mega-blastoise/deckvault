@@ -264,6 +264,10 @@ pub struct Game {
     pub opts: Options,
     deck_sizes: [usize; 2],
     actions_this_turn: u32,
+    /// Attacks made this turn (Festival Lead allows a second).
+    attacks_this_turn: u8,
+    /// Festival Lead: the current player may attack once more.
+    second_attack: bool,
     decklists: [Vec<CardIdx>; 2],
     /// An attack finished: end the turn once new Active Pokémon are chosen.
     end_turn_pending: bool,
@@ -355,6 +359,8 @@ impl Game {
             opts,
             deck_sizes,
             actions_this_turn: 0,
+            attacks_this_turn: 0,
+            second_attack: false,
             decklists: decks,
             end_turn_pending: false,
             next_turn_pending: false,
@@ -409,6 +415,8 @@ impl Game {
             opts,
             deck_sizes,
             actions_this_turn: 0,
+            attacks_this_turn: 0,
+            second_attack: false,
             decklists,
             end_turn_pending: false,
             next_turn_pending: false,
@@ -520,6 +528,7 @@ impl Game {
             match self.phase.clone() {
                 Phase::Setup(p) => self.setup(p),
                 Phase::Main => {
+                    self.cleanse();
                     let p = self.current;
                     let options: Vec<Opt> =
                         self.legal_actions(p).into_iter().map(Opt::Action).collect();
@@ -648,6 +657,8 @@ impl Game {
         self.lingering.retain(|l| l.turn >= turn);
         self.current = p;
         self.actions_this_turn = 0;
+        self.attacks_this_turn = 0;
+        self.second_attack = false;
         self.turn_log_start = self.log.len();
         let pl = &mut self.players[p as usize];
         pl.turns_taken += 1;
@@ -689,6 +700,7 @@ impl Game {
     /// Pokémon Checkup between turns (rulebook p.14–15): Poisoned, Burned,
     /// Asleep, Paralyzed, for both players; then Knock Outs.
     fn checkup(&mut self) {
+        self.cleanse();
         let cur = self.current;
         for q in [cur, 1 - cur] {
             let Some(a) = self.players[q as usize].active.as_ref() else {
@@ -745,6 +757,21 @@ impl Game {
 
     /// Every legal main-phase action. Identical cards in hand give one action.
     pub fn legal_actions(&self, p: u8) -> Vec<Action> {
+        if self.second_attack {
+            let mut out = Vec::new();
+            if let Some(a) = &self.players[p as usize].active {
+                let prov = self.provided(a);
+                if !self.lingers(NextTurnEffect::ThisCantAttack, Some(a.id)) && !a.cond.immobile() {
+                    for (n, atk) in self.info(a.top()).attacks.iter().enumerate() {
+                        if can_pay(&atk.cost, &prov) {
+                            out.push(Action::Attack(n as u8));
+                        }
+                    }
+                }
+            }
+            out.push(Action::EndTurn);
+            return out;
+        }
         let pl = &self.players[p as usize];
         let mut out = Vec::new();
         let mut seen: Vec<CardIdx> = Vec::new();
@@ -1097,7 +1124,12 @@ impl Game {
         let delta: i32 = self
             .continuous(s)
             .map(|c| match c {
-                Continuous::Hp { amount } => *amount as i32,
+                Continuous::Hp {
+                    amount,
+                    pokemon_type,
+                } if pokemon_type.is_none_or(|t| self.info(s.top()).ptype == Some(t)) => {
+                    *amount as i32
+                }
                 _ => 0,
             })
             .sum();
@@ -1759,8 +1791,13 @@ impl Game {
                 }
                 self.pierce = false;
                 self.check_knockouts();
+                self.attacks_this_turn += 1;
                 if self.outcome.is_none() {
-                    self.end_turn_pending = true;
+                    if self.attacks_this_turn == 1 && self.festival_lead(ctx.player, slot) {
+                        self.second_attack = true;
+                    } else {
+                        self.end_turn_pending = true;
+                    }
                 }
             }
         }
@@ -1840,9 +1877,11 @@ impl Game {
                         attacker_type,
                         defender_ex,
                         defender_has_ability,
+                        no_rule_box,
                     } => {
                         let i = self.info(s.top());
                         let ok = holder.as_ref().is_none_or(|h| *h == i.name)
+                            && (!no_rule_box || !i.rule_box)
                             && attacker_type.is_none_or(|t| i.ptype == Some(t))
                             && (!defender_ex || dinfo.ex)
                             && (!defender_has_ability || !dinfo.abilities.is_empty());
@@ -1857,6 +1896,30 @@ impl Game {
                 .sum(),
             _ => 0,
         };
+        let this_turn: i32 = match (active, atk_slot) {
+            (true, Some(s)) => {
+                let ainfo = self.info(s.top());
+                self.lingering
+                    .iter()
+                    .filter(|l| l.turn == self.turn && l.slot.is_none())
+                    .map(|l| match l.effect {
+                        NextTurnEffect::AttacksDoMore {
+                            amount,
+                            defender_ex,
+                            no_rule_box,
+                        } if (!defender_ex || dinfo.ex) && (!no_rule_box || !ainfo.rule_box) => {
+                            i32::from(amount)
+                        }
+                        _ => 0,
+                    })
+                    .sum()
+            }
+            _ => 0,
+        };
+        let bonus = bonus + this_turn;
+        if !active && self.bench_shielded(o as u8, target) {
+            return;
+        }
         let less = self
             .lingering
             .iter()
@@ -1951,7 +2014,9 @@ impl Game {
     fn opponent_counters(&mut self, p: u8, id: SlotId, amount: u16) {
         let o = 1 - p;
         let attack = self.ctxs.last().is_some_and(|c| c.is_attack);
-        if self.counters_blocked(o, id) || (attack && self.attack_effects_blocked(id)) {
+        if self.counters_blocked(o, id)
+            || (attack && (self.attack_effects_blocked(id) || self.bench_shielded(o, id)))
+        {
             return;
         }
         self.place_damage(o, id, amount);
@@ -2029,6 +2094,56 @@ impl Game {
                 i.kind == Kind::Trainer(TrainerKind::Tool) || !i.basic_energy()
             })
             .collect()
+    }
+
+    /// Festival Lead: Pokémon `slot` is still player `p`'s Active, has the
+    /// Ability, and Festival Grounds is in play.
+    fn festival_lead(&self, p: u8, slot: SlotId) -> bool {
+        let grounds = self
+            .stadium
+            .is_some_and(|st| self.info(st).name == "Festival Grounds");
+        grounds
+            && self.players[p as usize].active.as_ref().is_some_and(|a| {
+                a.id == slot && self.has_continuous(a, |c| matches!(c, Continuous::FestivalLead))
+            })
+    }
+
+    /// Festival Grounds: Pokémon with Energy attached have no Special
+    /// Conditions.
+    fn conditions_blocked(&self, s: &Slot) -> bool {
+        !s.energy.is_empty()
+            && self.stadium.is_some_and(|st| {
+                self.info(st).def.as_ref().is_some_and(|d| {
+                    d.continuous
+                        .iter()
+                        .any(|c| matches!(c, Continuous::NoConditionsWithEnergy))
+                })
+            })
+    }
+
+    /// Clear Special Conditions that Festival Grounds prevents.
+    fn cleanse(&mut self) {
+        for q in 0..2 {
+            let clear = self.players[q]
+                .active
+                .as_ref()
+                .is_some_and(|a| self.conditions_blocked(a));
+            if clear {
+                if let Some(a) = self.players[q].active.as_mut() {
+                    a.cond = Default::default();
+                }
+            }
+        }
+    }
+
+    /// Spherical Shield on player `q`'s side protects Benched Pokémon `id`
+    /// from the opponent's attacks.
+    fn bench_shielded(&self, q: u8, id: SlotId) -> bool {
+        let pl = &self.players[q as usize];
+        pl.bench.iter().any(|s| s.id == id)
+            && pl
+                .slots()
+                .any(|s| self.has_continuous(s, |c| matches!(c, Continuous::ProtectBenched)))
     }
 
     /// A Pokémon in play has Damp.
@@ -2367,6 +2482,10 @@ impl Game {
                 .flat_map(|s| self.provided(s))
                 .filter(|pr| *pr == Prov::Type(*energy_type))
                 .count(),
+            Count::EnergyOnOpponentActive => self.players[1 - p as usize]
+                .active
+                .as_ref()
+                .map_or(0, |s| s.energy.len()),
             Count::EnergyOnActives => self
                 .players
                 .iter()
@@ -2419,6 +2538,7 @@ impl Game {
     fn eval(&self, ctx: &Ctx, cond: &Cond) -> bool {
         let p = ctx.player as usize;
         match cond {
+            Cond::LastCardInHand => self.players[p].hand.len() <= 1,
             Cond::InPlay { filter } => self.players[p]
                 .slots()
                 .any(|s| self.cat.matches(self.idx(s.top()), filter)),
@@ -3078,6 +3198,7 @@ impl Game {
                 let turn = match during {
                     During::OpponentsNextTurn => self.turn + 1,
                     During::YourNextTurn => self.turn + 2,
+                    During::ThisTurn => self.turn,
                 };
                 self.lingering.push(Lingering {
                     effect: *effect,
@@ -3141,12 +3262,16 @@ impl Game {
             Step::Inflict { condition, who } => {
                 for q in self.who_of(p, *who) {
                     let turn = self.turn;
-                    let blocked = ctx.is_attack
+                    let blocked = (ctx.is_attack
                         && q != p
                         && self.players[q as usize]
                             .active
                             .as_ref()
-                            .is_some_and(|a| self.attack_effects_blocked(a.id));
+                            .is_some_and(|a| self.attack_effects_blocked(a.id)))
+                        || self.players[q as usize]
+                            .active
+                            .as_ref()
+                            .is_some_and(|a| self.conditions_blocked(a));
                     if blocked {
                         continue;
                     }
@@ -3921,6 +4046,11 @@ impl<'a> Observation<'a> {
     pub fn turns_taken(&self) -> u16 {
         self.g.players[self.me as usize].turns_taken
     }
+    /// You attached an Energy from hand this turn.
+    pub fn energy_attached(&self) -> bool {
+        self.g.players[self.me as usize].energy_attached
+    }
+
     pub fn supporter_played(&self) -> bool {
         self.g.players[self.me as usize].supporter_played
     }

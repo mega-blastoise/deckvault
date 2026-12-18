@@ -1,0 +1,8 @@
+name = "Rellor"
+text = '''
+Attack Slight Intrusion [Colorless] 30: This Pokémon also does 10 damage to itself.'''
+status = "provisional"
+
+[[attacks]]
+name = "Slight Intrusion"
+steps = [{ damage_this = { amount = 10 } }]

@@ -1,0 +1,10 @@
+name = "Rabsca"
+text = '''
+Ability Spherical Shield: Prevent all damage from and effects of attacks from your opponent's Pokémon done to your Benched Pokémon.
+Attack Psychic [Grass] 10+: This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon.'''
+status = "provisional"
+continuous = ["protect_benched"]
+
+[[attacks]]
+name = "Psychic"
+steps = [{ damage_per = { amount = 30, count = "energy_on_opponent_active", add = true } }]

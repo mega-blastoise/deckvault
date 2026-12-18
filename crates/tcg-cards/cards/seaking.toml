@@ -1,0 +1,10 @@
+name = "Seaking"
+text = '''
+Ability Festival Lead: If Festival Grounds is in play, this Pokémon may use an attack it has twice. If the first attack Knocks Out your opponent's Active Pokémon, you may attack again after your opponent chooses a new Active Pokémon.
+Attack Rapid Draw [Colorless] 60: Draw 2 cards.'''
+status = "provisional"
+continuous = ["festival_lead"]
+
+[[attacks]]
+name = "Rapid Draw"
+steps = [{ draw = { n = 2 } }]

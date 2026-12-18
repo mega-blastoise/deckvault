@@ -57,7 +57,12 @@ pub struct CardDef {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Continuous {
     /// "+100 HP".
-    Hp { amount: i16 },
+    Hp {
+        amount: i16,
+        /// Only if the Pokémon is this type (Growing Grass Energy).
+        #[serde(default)]
+        pokemon_type: Option<EnergyType>,
+    },
     /// Retreat Cost change in Energy ("ColorlessColorless less" is -2).
     RetreatCost { amount: i8 },
     /// "This Pokémon can use the attacks of any of your Benched Pokémon."
@@ -112,6 +117,9 @@ pub enum Continuous {
         defender_ex: bool,
         #[serde(default)]
         defender_has_ability: bool,
+        /// Only for an attacker without a Rule Box (Brave Bangle).
+        #[serde(default)]
+        no_rule_box: bool,
     },
     /// Resolute Heart: with full HP, damage from an attack that would Knock
     /// this Pokémon Out leaves it at 10 HP instead.
@@ -125,6 +133,15 @@ pub enum Continuous {
     /// Pokémon can evolve into `pokemon_type` Pokémon the turn they're
     /// played, except during that player's first turn.
     EvolveSameTurn { pokemon_type: EnergyType },
+    /// Festival Lead: with Festival Grounds in play, this Pokémon may attack
+    /// twice a turn.
+    FestivalLead,
+    /// Festival Grounds: Pokémon with Energy attached recover from and
+    /// can't be affected by Special Conditions.
+    NoConditionsWithEnergy,
+    /// Spherical Shield: prevent all damage from and effects of the
+    /// opponent's attacks done to your Benched Pokémon.
+    ProtectBenched,
     /// Legendary Pyroduct (on a Stadium): Evolution Pokémon in play (both
     /// players') have no Abilities.
     NoAbilitiesForEvolution,
@@ -618,6 +635,8 @@ pub enum Count {
     },
     /// Energy attached to both Active Pokémon.
     EnergyOnActives,
+    /// Energy attached to your opponent's Active Pokémon.
+    EnergyOnOpponentActive,
     /// `energy_type` Energy provided by all of your Pokémon's attached
     /// Energy (Syrup Storm; Wild Growth counts double).
     EnergyInPlay { energy_type: EnergyType },
@@ -806,6 +825,16 @@ pub enum NextTurnEffect {
     /// "attacks used by the Defending Pokémon do `amount` less damage
     /// (before applying Weakness and Resistance)"
     DealsLess { amount: u16 },
+    /// This turn, your attacks do `amount` more to the opponent's Active
+    /// Pokémon (only ex if `defender_ex`; only from attackers without a Rule
+    /// Box if `no_rule_box`). Gladion's Final Battle, Kieran.
+    AttacksDoMore {
+        amount: u16,
+        #[serde(default)]
+        defender_ex: bool,
+        #[serde(default)]
+        no_rule_box: bool,
+    },
 }
 
 /// Which Pokémon a `next_turn` effect is on.
@@ -826,6 +855,7 @@ pub enum During {
     #[default]
     OpponentsNextTurn,
     YourNextTurn,
+    ThisTurn,
 }
 
 /// Where `place_counters` puts damage counters.
@@ -922,6 +952,8 @@ pub struct Pick {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Cond {
+    /// The card being played is the last card in your hand.
+    LastCardInHand,
     /// You have a Pokémon in play matching `filter`.
     InPlay {
         filter: Filter,

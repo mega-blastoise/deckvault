@@ -1,0 +1,12 @@
+name = "Thwackey"
+text = '''
+Ability Boom Boom Groove: Once during your turn, if your Active Pokémon has the Festival Lead Ability, you may search your deck for a card and put it into your hand. Then, shuffle your deck.
+Attack Beat [Grass,Grass] 50:'''
+status = "provisional"
+
+[[abilities]]
+name = "Boom Boom Groove"
+trigger = "activated"
+once_per_turn = true
+requires = ["deck_not_empty", { active_has_ability = { name = "Festival Lead" } }]
+steps = [{ search = { max = 1, to = "hand" } }, "shuffle_deck"]

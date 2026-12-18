@@ -1,0 +1,8 @@
+name = "Growing Grass Energy"
+text = '''
+As long as this card is attached to a Pokémon, it provides Grass Energy. The Grass Pokémon this card is attached to gets +20 HP.'''
+status = "provisional"
+continuous = [{ hp = { amount = 20, pokemon_type = "grass" } }]
+
+[energy]
+provides = "grass"
