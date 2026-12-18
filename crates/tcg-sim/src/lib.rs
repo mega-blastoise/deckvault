@@ -584,7 +584,38 @@ impl Player for Goldfish {
             Prompt::NewActive | Prompt::SwitchTarget => {
                 Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
             }
-            Prompt::AttachTarget => Self::best_slot(obs, d, |s| Self::top_attack(obs, s) as i32),
+            Prompt::AttachTarget => {
+                // One Energy short of an attack first (the Active Pokémon,
+                // which can use it this turn, before the Bench), then the
+                // strongest attacker.
+                // Only for the strongest attackers on offer, so a Dreepy
+                // isn't fed for a 10-damage attack.
+                let active = obs.active(obs.me).map(|a| a.id);
+                let strongest = d
+                    .options
+                    .iter()
+                    .filter_map(|o| match o {
+                        Opt::Slot(id) => obs.slot(obs.me, *id).map(|s| Self::top_attack(obs, s)),
+                        _ => None,
+                    })
+                    .max()
+                    .unwrap_or(0);
+                Self::best_slot(obs, d, |s| {
+                    let prov = obs.provided(s);
+                    let one_short = Self::top_attack(obs, s) >= strongest
+                        && obs
+                            .info(s.top())
+                            .attacks
+                            .iter()
+                            .any(|a| Self::energy_short(&a.cost, &prov) == 1);
+                    let bonus = match (one_short, Some(s.id) == active) {
+                        (true, true) => 2000,
+                        (true, false) => 1000,
+                        _ => 0,
+                    };
+                    bonus + Self::top_attack(obs, s) as i32
+                })
+            }
             Prompt::HealTarget => Self::best_slot(obs, d, |s| s.damage as i32),
             Prompt::EvolveTarget | Prompt::Mode | Prompt::RetreatEnergy => {
                 (0..d.min.max(1)).collect()
@@ -643,15 +674,17 @@ impl Player for Goldfish {
                 idx
             }
             Prompt::EnergySource => {
-                // From the Pokémon whose attacks matter least.
+                // From the Benched Pokémon whose attacks matter least; never
+                // from the Active Pokémon (it's the one Energy moves to).
+                let active = obs.active(obs.me).map(|a| a.id);
                 let worst = d
                     .options
                     .iter()
                     .enumerate()
                     .filter_map(|(i, o)| match o {
-                        Opt::Slot(id) => {
-                            obs.slot(obs.me, *id).map(|s| (Self::top_attack(obs, s), i))
-                        }
+                        Opt::Slot(id) => obs
+                            .slot(obs.me, *id)
+                            .map(|s| ((Some(s.id) == active, Self::top_attack(obs, s)), i)),
                         _ => None,
                     })
                     .min()
