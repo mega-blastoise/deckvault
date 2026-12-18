@@ -149,7 +149,7 @@ impl Goldfish {
     }
 
     /// The best attack the slot could reach if it had one more Energy `e`.
-    fn gains_attack(obs: &Observation, s: &Slot, e: Inst) -> bool {
+    pub(crate) fn gains_attack(obs: &Observation, s: &Slot, e: Inst) -> bool {
         let info = obs.info(s.top());
         let mut prov = obs.provided(s);
         let before = info
@@ -466,7 +466,7 @@ impl Goldfish {
     }
 
     /// A two-player game: the opponent has a Pokémon in play.
-    fn has_opponent(obs: &Observation) -> bool {
+    pub(crate) fn has_opponent(obs: &Observation) -> bool {
         obs.active(1 - obs.me).is_some()
     }
 

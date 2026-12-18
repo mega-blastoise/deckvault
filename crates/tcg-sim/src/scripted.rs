@@ -465,6 +465,23 @@ impl Scripted {
                 let card = &obs.info(e).name;
                 let top = &obs.info(s.top()).name;
                 if let Some(r) = self.plan.reserve.iter().find(|r| &r.card == card) {
+                    // A reserved Energy still goes on the plan's main
+                    // attacker, Active, when it's the only usable Energy and
+                    // lets it attack this turn (after Crushing Hammer, say).
+                    // Two-player games only: setup follows the plan.
+                    let rescue = Goldfish::has_opponent(obs)
+                        && self.plan.energy_to.first().is_some_and(|m| m == top)
+                        && obs.active(me).is_some_and(|a| a.id == s.id)
+                        && self.usable_energy_in_hand(obs) == 0
+                        && Goldfish::gains_attack(obs, s, e)
+                        && !obs
+                            .info(s.top())
+                            .attacks
+                            .iter()
+                            .any(|x| tcg_rules::can_pay(&x.cost, &obs.provided(s)));
+                    if rescue {
+                        return Some(Some(65));
+                    }
                     if !r.only_on.iter().any(|n| n == top) {
                         return Some(None);
                     }
