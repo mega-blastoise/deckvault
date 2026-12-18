@@ -478,6 +478,15 @@ fn needs_stadium(def: &std::sync::Arc<tcg_effects::CardDef>) -> bool {
 
 // ───────────────────────────── running games ─────────────────────────────
 
+/// One of your Pokémon in a board snapshot.
+#[derive(Debug, Clone, Default)]
+pub struct BoardSlot {
+    /// The Pokémon and what it evolved from, bottom first.
+    pub stack: Vec<CardIdx>,
+    pub energy: u8,
+    pub tool: Option<CardIdx>,
+}
+
 /// What happened in one goldfish game, by your own turn number (1-based).
 #[derive(Debug, Clone, Default)]
 pub struct GameRecord {
@@ -491,9 +500,8 @@ pub struct GameRecord {
     /// Your turn → damage of the attack made that turn.
     pub attacks: Vec<(u16, u16)>,
     /// Your board at the last main-phase decision of each of your turns
-    /// (index 0 is your first turn): each Pokémon's evolution stack,
-    /// bottom first, and its Energy count.
-    pub boards: Vec<Vec<(Vec<CardIdx>, u8)>>,
+    /// (index 0 is your first turn).
+    pub boards: Vec<Vec<BoardSlot>>,
     pub outcome: Option<Outcome>,
 }
 
@@ -616,11 +624,10 @@ fn run_game(
                 rec.boards.resize(t, Vec::new());
                 rec.boards[t - 1] = g.players[0]
                     .slots()
-                    .map(|s| {
-                        (
-                            s.stack.iter().map(|&c| g.idx(c)).collect(),
-                            s.energy.len() as u8,
-                        )
+                    .map(|s| BoardSlot {
+                        stack: s.stack.iter().map(|&c| g.idx(c)).collect(),
+                        energy: s.energy.len() as u8,
+                        tool: s.tool.map(|t| g.idx(t)),
                     })
                     .collect();
             }
