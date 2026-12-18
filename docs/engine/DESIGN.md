@@ -1,6 +1,6 @@
 # Game engine: research and design
 
-Status: **proposal for review**. Nothing here is built yet. It ends in a list of
+Status: **Phase 0 done** ([results](./PHASE0.md)). Decision 1 is made: Rust.
 decisions to make before code is written.
 
 ## 1. Why a new engine

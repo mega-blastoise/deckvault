@@ -1,0 +1,10 @@
+name = "Lana's Aid"
+text = '''
+Put up to 3 in any combination of Pokémon that don't have a Rule Box and Basic Energy cards from your discard pile into your hand. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)'''
+status = "provisional"
+
+[play]
+requires = [{ has = { zone = "discard", filter = { any_of = [{ supertype = "pokemon", rule_box = false }, { basic_energy = true }] } } }]
+steps = [
+  { search = { from = "discard", filter = { any_of = [{ supertype = "pokemon", rule_box = false }, { basic_energy = true }] }, max = 3, up_to = true, to = "hand" } },
+]

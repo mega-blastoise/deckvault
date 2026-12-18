@@ -1,0 +1,11 @@
+name = "Naveen"
+text = '''
+Draw cards until you have 5 cards in your hand. Before drawing cards, you may discard any number of cards from your hand. (If you can't draw any cards in this way, you can't use this card.)'''
+status = "provisional"
+notes = ["'If you can't draw any cards in this way, you can't use this card' is approximated by requiring a non-empty deck; the hand-size case is not checked."]
+[play]
+requires = ["deck_not_empty"]
+steps = [
+  { discard = { from = "hand", max = "any", any_number = true } },
+  { draw_until = { hand = 5 } },
+]

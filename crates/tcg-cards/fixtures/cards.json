@@ -1,0 +1,4831 @@
+[
+{
+"id": "me1-10",
+"name": "Meganium",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2"
+],
+"hp": 160,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Bayleef",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Wild Growth",
+"text": "Each Basic Grass Energy attached to all of your Pokémon provides GrassGrass Energy. The effect of Wild Growth doesn't stack.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Grass",
+"Grass",
+"Colorless",
+"Colorless"
+],
+"damage": "140",
+"name": "Solar Beam",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "10"
+},
+{
+"id": "me1-104",
+"name": "Mega Kangaskhan ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"MEGA",
+"ex"
+],
+"hp": 300,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Run Errand",
+"text": "Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability. Draw 2 cards. You can't use more than 1 Run Errand Ability each turn.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "200+",
+"name": "Rapid-Fire Combo",
+"text": "Flip a coin until you get tails. This attack does 50 more damage for each heads."
+}
+],
+"rules": [
+"Mega Evolution ex Rule: When your Mega Evolution Pokémon ex is Knocked Out, your opponent takes 3 Prize cards."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "104"
+},
+{
+"id": "me1-114",
+"name": "Boss's Orders",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Switch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "114"
+},
+{
+"id": "me1-115",
+"name": "Energy Switch",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Move a Basic Energy from 1 of your Pokémon to another of your Pokémon.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "115"
+},
+{
+"id": "me1-117",
+"name": "Forest of Vitality",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Each player's Grass Pokémon can evolve into Grass Pokémon during the turn they play those Pokémon, except during their first turn.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "117"
+},
+{
+"id": "me1-119",
+"name": "Lillie's Determination",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Shuffle your hand into your deck. Then, draw 6 cards. If you have exactly 6 Prize cards remaining, draw 8 cards instead.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "119"
+},
+{
+"id": "me1-12",
+"name": "Celebi",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 80,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "",
+"name": "Traverse Time",
+"text": "Search your deck for up to 3 in any combination of Grass Pokémon and Stadium cards, reveal them, and put them into your hand. Then, shuffle your deck."
+},
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "30",
+"name": "Solar Cutter",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "12"
+},
+{
+"id": "me1-123",
+"name": "Pokémon Center Lady",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Heal 60 damage from 1 of your Pokémon, and it recovers from all Special Conditions.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "123"
+},
+{
+"id": "me1-125",
+"name": "Rare Candy",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that evolves from that Pokémon, put that card onto the Basic Pokémon to evolve it, skipping the Stage 1. You can't use this card during your first turn or on a Basic Pokémon that was put into play this turn.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "125"
+},
+{
+"id": "me1-127",
+"name": "Risky Ruins",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Whenever any player puts a Basic non-Darkness Pokémon onto their Bench during their turn, place 2 damage counters on that Pokémon.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "127"
+},
+{
+"id": "me1-130",
+"name": "Switch",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Switch your Active Pokémon with 1 of your Benched Pokémon.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "130"
+},
+{
+"id": "me1-131",
+"name": "Ultra Ball",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if you discard 2 other cards from your hand.  Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "131"
+},
+{
+"id": "me1-132",
+"name": "Wally's Compassion",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Heal all damage from 1 of your Mega Evolution Pokémon ex. If you healed any damage in this way, put all Energy attached to that Pokémon into your hand.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me1",
+"number": "132"
+},
+{
+"id": "me1-54",
+"name": "Abra",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 50,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "10",
+"name": "Teleportation Attack",
+"text": "Switch this Pokémon with 1 of your Benched Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "54"
+},
+{
+"id": "me1-55",
+"name": "Kadabra",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 80,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Abra",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Psychic Draw",
+"text": "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 2 cards.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "30",
+"name": "Super Psy Bolt",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "55"
+},
+{
+"id": "me1-56",
+"name": "Alakazam",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2"
+],
+"hp": 140,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Kadabra",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Psychic Draw",
+"text": "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 3 cards.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "",
+"name": "Powerful Hand",
+"text": "Place 2 damage counters on your opponent's Active Pokémon for each card in your hand."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "56"
+},
+{
+"id": "me1-88",
+"name": "Yveltal",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 110,
+"types": [
+"Darkness"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Darkness"
+],
+"damage": "20",
+"name": "Clutch",
+"text": "During your opponent's next turn, the Defending Pokémon can't retreat."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Darkness",
+"Darkness",
+"Colorless"
+],
+"damage": "110",
+"name": "Dark Feather",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "88"
+},
+{
+"id": "me1-9",
+"name": "Bayleef",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 110,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Chikorita",
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Grass",
+"Colorless"
+],
+"damage": "50",
+"name": "Push Down",
+"text": "Switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)"
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me1",
+"number": "9"
+},
+{
+"id": "me2-14",
+"name": "Moltres",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 120,
+"types": [
+"Fire"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Fire"
+],
+"damage": "20+",
+"name": "Fighting Wings",
+"text": "If your opponent's Active Pokémon is a Pokémon ex, this attack does 90 more damage."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2",
+"number": "14"
+},
+{
+"id": "me2-83",
+"name": "Buneary",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Run Around",
+"text": "Switch this Pokémon with 1 of your Benched Pokémon."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "20",
+"name": "Kick",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2",
+"number": "83"
+},
+{
+"id": "me2-84",
+"name": "Mega Lopunny ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1",
+"MEGA",
+"ex"
+],
+"hp": 330,
+"types": [
+"Colorless"
+],
+"evolvesFrom": "Buneary",
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "60+",
+"name": "Gale Thrust",
+"text": "If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "160",
+"name": "Spiky Hopper",
+"text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+}
+],
+"rules": [
+"Mega Evolution ex Rule: When your Mega Evolution Pokémon ex is Knocked Out, your opponent takes 3 Prize cards."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "84"
+},
+{
+"id": "me2-85",
+"name": "Battle Cage",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Prevent all damage counters from being placed on Benched Pokémon (both yours and your opponent's) by effects of attacks and Abilities from the opponent's Pokémon. (Damage from attacks is still taken.)",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "85"
+},
+{
+"id": "me2-87",
+"name": "Dawn",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "87"
+},
+{
+"id": "me2-91",
+"name": "Jumbo Ice Cream",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Heal 80 damage from your Active Pokémon that has 3 or more Energy attached.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "91"
+},
+{
+"id": "me2-92",
+"name": "Punk Helmet",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"If the Darkness Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), place 4 damage counters on the Attacking Pokémon.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "92"
+},
+{
+"id": "me2-94",
+"name": "Wondrous Patch",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic Pokémon.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me2",
+"number": "94"
+},
+{
+"id": "me2pt5-136",
+"name": "N's Zorua",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Darkness"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Darkness"
+],
+"damage": "20",
+"name": "Scratch",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "136"
+},
+{
+"id": "me2pt5-137",
+"name": "N's Zoroark ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1",
+"ex"
+],
+"hp": 280,
+"types": [
+"Darkness"
+],
+"evolvesFrom": "N's Zorua",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Trade",
+"text": "You must discard a card from your hand in order to use this Ability. Once during your turn, you may draw 2 cards.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Darkness",
+"Darkness"
+],
+"damage": "",
+"name": "Night Joker",
+"text": "Choose 1 of your Benched N's Pokémon's attacks and use it as this attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "137"
+},
+{
+"id": "me2pt5-142",
+"name": "Fezandipiti ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 210,
+"types": [
+"Darkness"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Flip the Script",
+"text": "Once during your turn, if any of your Pokémon were Knocked Out during your opponent's last turn, you may draw 3 cards. You can't use more than 1 Flip the Script Ability each turn.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "",
+"name": "Cruel Arrow",
+"text": "This attack does 100 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "142"
+},
+{
+"id": "me2pt5-154",
+"name": "N's Reshiram",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 130,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Lightning"
+],
+"damage": "20×",
+"name": "Powerful Rage",
+"text": "This attack does 20 damage for each damage counter on this Pokémon."
+},
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Fire",
+"Fire",
+"Lightning",
+"Colorless"
+],
+"damage": "170",
+"name": "Virtuous Flame",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "154"
+},
+{
+"id": "me2pt5-155",
+"name": "N's Zekrom",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 130,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "70",
+"name": "Shred",
+"text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+},
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Fire",
+"Lightning",
+"Lightning",
+"Colorless"
+],
+"damage": "250",
+"name": "Rampaging Thunder",
+"text": "During your next turn, this Pokémon can't use attacks."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "155"
+},
+{
+"id": "me2pt5-158",
+"name": "Dreepy",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "10",
+"name": "Petty Grudge",
+"text": ""
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Psychic"
+],
+"damage": "40",
+"name": "Bite",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "158"
+},
+{
+"id": "me2pt5-159",
+"name": "Drakloak",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 90,
+"types": [
+"Dragon"
+],
+"evolvesFrom": "Dreepy",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Recon Directive",
+"text": "Once during your turn, you may look at the top 2 cards of your deck and put 1 of them into your hand. Put the other card on the bottom of your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Psychic"
+],
+"damage": "70",
+"name": "Dragon Headbutt",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "159"
+},
+{
+"id": "me2pt5-16",
+"name": "Budew",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 30,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 0,
+"cost": [],
+"damage": "10",
+"name": "Itchy Pollen",
+"text": "During your opponent's next turn, they can't play any Item cards from their hand."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "16"
+},
+{
+"id": "me2pt5-160",
+"name": "Dragapult ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2",
+"Tera",
+"ex"
+],
+"hp": 320,
+"types": [
+"Dragon"
+],
+"evolvesFrom": "Drakloak",
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "70",
+"name": "Jet Headbutt",
+"text": ""
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Psychic"
+],
+"damage": "200",
+"name": "Phantom Dive",
+"text": "Put 6 damage counters on your opponent's Benched Pokémon in any way you like."
+}
+],
+"rules": [
+"As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent’s).",
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "160"
+},
+{
+"id": "me2pt5-181",
+"name": "Air Balloon",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"The Retreat Cost of the Pokémon this card is attached to is ColorlessColorless less.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "181"
+},
+{
+"id": "me2pt5-184",
+"name": "Buddy-Buddy Poffin",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for up to 2 Basic Pokémon with 70 HP or less and put them onto your Bench. Then, shuffle your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "184"
+},
+{
+"id": "me2pt5-189",
+"name": "Glass Trumpet",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if you have any Tera Pokémon in play.  Choose up to 2 of your Benched Colorless Pokémon and attach a Basic Energy card from your discard pile to each of them.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "189"
+},
+{
+"id": "me2pt5-195",
+"name": "N's PP Up",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Attach a Basic Energy card from your discard pile to 1 of your Benched N's Pokémon.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "195"
+},
+{
+"id": "me2pt5-196",
+"name": "Night Stretcher",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Put a Pokémon or a Basic Energy card from your discard pile into your hand.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "196"
+},
+{
+"id": "me2pt5-203",
+"name": "Team Rocket's Factory",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Once during each player's turn, if they played a Supporter card that has \"Team Rocket\" in its name from their hand this turn, they may draw 2 cards.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can’t be played."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "203"
+},
+{
+"id": "me2pt5-207",
+"name": "Team Rocket's Petrel",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for a Trainer card, reveal it, and put it into your hand. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "207"
+},
+{
+"id": "me2pt5-210",
+"name": "Team Rocket's Watchtower",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Colorless Pokémon in play (both yours and your opponent's) have no Abilities.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can’t be played."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "210"
+},
+{
+"id": "me2pt5-250",
+"name": "Fan Rotom",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Fan Call",
+"text": "Once during your first turn, you may search your deck for up to 3 Colorless Pokémon with 100 HP or less, reveal them, and put them into your hand. Then, shuffle your deck. You can't use more than 1 Fan Call Ability during your turn.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "70",
+"name": "Assault Landing",
+"text": "If there is no Stadium in play, this attack does nothing."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "250"
+},
+{
+"id": "me2pt5-264",
+"name": "Ultra Ball",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if you discard 2 other cards from your hand. Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "264"
+},
+{
+"id": "me2pt5-39",
+"name": "Psyduck",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Water"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Damp",
+"text": "Pokémon in play (both yours and your opponent's) lose any Ability that requires the Pokémon using it to Knock Out itself.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "20",
+"name": "Ram",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "39"
+},
+{
+"id": "me2pt5-62",
+"name": "Stunfisk",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 110,
+"types": [
+"Lightning"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Lightning"
+],
+"damage": "30",
+"name": "Pouncing Trap",
+"text": "During your opponent's next turn, the Defending Pokémon can't retreat. During your next turn, the Defending Pokémon takes 100 more damage from attacks (after applying Weakness and Resistance)."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "62"
+},
+{
+"id": "me2pt5-76",
+"name": "Lillie's Clefairy ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 190,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Fairy Zone",
+"text": "The Weakness of each of your opponent's Dragon Pokémon in play is now Psychic. (Apply Weakness as ×2.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Colorless"
+],
+"damage": "20+",
+"name": "Full Moon Rondo",
+"text": "This attack does 20 more damage for each Benched Pokémon (both yours and your opponent's)."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "me2pt5",
+"number": "76"
+},
+{
+"id": "me2pt5-8",
+"name": "Chikorita",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Growl",
+"text": "During your opponent's next turn, attacks used by the Defending Pokémon do 20 less damage (before applying Weakness and Resistance)."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Grass",
+"Grass"
+],
+"damage": "30",
+"name": "Seed Bomb",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me2pt5",
+"number": "8"
+},
+{
+"id": "me2pt5-99",
+"name": "Munkidori",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 110,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Adrena-Brain",
+"text": "Once during your turn, if this Pokémon has any Darkness Energy attached, you may move up to 3 damage counters from 1 of your Pokémon to 1 of your opponent's Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Colorless"
+],
+"damage": "60",
+"name": "Mind Bend",
+"text": "Your opponent's Active Pokémon is now Confused."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "99"
+},
+{
+"id": "me3-55",
+"name": "Mega Skarmory ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"MEGA",
+"ex"
+],
+"hp": 260,
+"types": [
+"Metal"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Metal",
+"Colorless"
+],
+"damage": "",
+"name": "Sonic Ripper",
+"text": "Shuffle all Energy attached to this Pokémon into your deck, and this attack does 220 damage to 1 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards.",
+"Mega Evolution ex Rule: When your Mega Evolution Pokémon ex is Knocked Out, your opponent takes 3 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "55"
+},
+{
+"id": "me3-62",
+"name": "Meowth ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 170,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Last-Ditch Catch",
+"text": "Once during your turn, when you play this Pokémon from your hand onto your Bench, you may use this Ability. Search your deck for a Supporter card, reveal it, and put it into your hand. Then, shuffle your deck. You can't use more than 1 Ability that has \"Last-Ditch\" in its name each turn.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "60",
+"name": "Tuck Tail",
+"text": "Put this Pokémon and all attached cards into your hand."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "62"
+},
+{
+"id": "me3-71",
+"name": "Crushing Hammer",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Flip a coin. If heads, discard an Energy from 1 of your opponent's Pokémon.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "71"
+},
+{
+"id": "me3-76",
+"name": "Judge",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Each player shuffles their hand into their deck and draws 4 cards.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "76"
+},
+{
+"id": "me3-77",
+"name": "Lumiose City",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Once during each player's turn, that player may search their deck for a Basic Pokémon and put it onto their Bench. Then, that player shuffles their deck. If a player searches their deck in this way, their turn ends.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can’t be played."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "77"
+},
+{
+"id": "me3-79",
+"name": "Naveen",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Draw cards until you have 5 cards in your hand. Before drawing cards, you may discard any number of cards from your hand. (If you can't draw any cards in this way, you can't use this card.)",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "79"
+},
+{
+"id": "me3-81",
+"name": "Poké Pad",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for a Pokémon that doesn't have a Rule Box, reveal it, and put it into your hand. Then, shuffle your deck. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "81"
+},
+{
+"id": "me3-84",
+"name": "Rosa's Encouragement",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if you have more Prize cards remaining than your opponent.  Attach up to 2 Basic Energy cards from your discard pile to 1 of your Stage 2 Pokémon.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "84"
+},
+{
+"id": "me3-86",
+"name": "Growing Grass Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Grass Energy. The Grass Pokémon this card is attached to gets +20 HP."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "86"
+},
+{
+"id": "me3-88",
+"name": "Telepathic Psychic Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Psychic Energy. When you attach this card from your hand to a Psychic Pokémon, search your deck for up to 2 Basic Psychic Pokémon and put them onto your Bench. Then, shuffle your deck."
+],
+"regulationMark": "J",
+"setId": "me3",
+"number": "88"
+},
+{
+"id": "me4-61",
+"name": "Metagross",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2"
+],
+"hp": 180,
+"types": [
+"Metal"
+],
+"evolvesFrom": "Metang",
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Metal"
+],
+"damage": "60",
+"name": "Bounce Back",
+"text": "Switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)"
+},
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Metal",
+"Metal",
+"Metal",
+"Colorless"
+],
+"damage": "150+",
+"name": "Metallic Hammer",
+"text": "You may discard 3 Metal Energy from this Pokémon and have this attack do 150 more damage."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me4",
+"number": "61"
+},
+{
+"id": "me4-80",
+"name": "Prism Tower",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Once during each player's turn, that player may discard 2 cards from their hand in order to draw a card."
+],
+"regulationMark": "J",
+"setId": "me4",
+"number": "80"
+},
+{
+"id": "me4-82",
+"name": "Special Red Card",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if your opponent has 3 or fewer Prize cards remaining.\n\nYour opponent shuffles their hand and puts it on the bottom of their deck. If they put any cards on the bottom of their deck in this way, they draw 3 cards."
+],
+"regulationMark": "J",
+"setId": "me4",
+"number": "82"
+},
+{
+"id": "me5-33",
+"name": "Shuppet",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 50,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Hide 'n' Sneak",
+"text": "Prevent all effects of your opponent's Pokémon's attacks and Abilities done to this Pokémon. (Damage is not an effect.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "10",
+"name": "Hang Down",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "33"
+},
+{
+"id": "me5-34",
+"name": "Banette",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 80,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Shuppet",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Hide 'n' Sneak",
+"text": "Prevent all effects of your opponent's Pokémon's attacks and Abilities done to this Pokémon. (Damage is not an effect.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "80",
+"name": "Puppet Pull",
+"text": "You may search your deck for a card and put it into your hand. Then, shuffle your deck."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "34"
+},
+{
+"id": "me5-35",
+"name": "Spiritomb",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 60,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "",
+"name": "Spiritual End",
+"text": "If you have 13 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, choose 2 of your opponent's Pokémon and quadruple the number of damage counters on each of them."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "35"
+},
+{
+"id": "me5-39",
+"name": "Dhelmise",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 140,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "30+",
+"name": "Vengeful Anchor",
+"text": "If you have 4 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, this attack does 140 more damage."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "39"
+},
+{
+"id": "me5-46",
+"name": "Drilbur",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Fighting"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Call for Family",
+"text": "Search your deck for up to 2 Basic Pokémon and put them onto your Bench. Then, shuffle your deck."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "50",
+"name": "Dig Claws",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "46"
+},
+{
+"id": "me5-5",
+"name": "Poltchageist",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 30,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [
+{
+"name": "Hide 'n' Sneak",
+"text": "Prevent all effects of your opponent's Pokémon's attacks and Abilities done to this Pokémon. (Damage is not an effect.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Furtive Drop",
+"text": "Place 1 damage counter on your opponent's Active Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "5"
+},
+{
+"id": "me5-6",
+"name": "Sinistcha",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 60,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Poltchageist",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Hide 'n' Sneak",
+"text": "Prevent all effects of your opponent's Pokémon's attacks and Abilities done to this Pokémon. (Damage is not an effect.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Matcha Spin",
+"text": "If you have 6 or more Pokémon that have the Hide 'n' Sneak Ability in your discard pile, place 4 damage counters on each of your opponent's Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "6"
+},
+{
+"id": "me5-65",
+"name": "Mega Excadrill ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1",
+"MEGA",
+"ex"
+],
+"hp": 340,
+"types": [
+"Metal"
+],
+"evolvesFrom": "Drilbur",
+"convertedRetreatCost": 4,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Metal",
+"Metal"
+],
+"damage": "90",
+"name": "Undermine",
+"text": "Discard the top 2 cards of your opponent's deck."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Metal",
+"Metal"
+],
+"damage": "200+",
+"name": "Maximum Drilling",
+"text": "If this Pokémon has at least 2 extra Energy attached (in addition to this attack's cost), this attack does 130 more damage."
+}
+],
+"rules": [
+"Mega Evolution ex Rule: When your Mega Evolution Pokémon ex is Knocked Out, your opponent takes 3 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me5",
+"number": "65"
+},
+{
+"id": "me5-77",
+"name": "Gladion's Final Battle",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only when it is the last card in your hand.\nDuring this turn, attacks used by your Pokémon that don't have a Rule Box do 80 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance). (Pokémon ex, Pokémon V_atk, etc. have Rule Boxes.)"
+],
+"regulationMark": "J",
+"setId": "me5",
+"number": "77"
+},
+{
+"id": "me5-78",
+"name": "Gwynn",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Discard up to 2 Pokémon that don't have a Rule Box from your hand, and draw 3 cards for each card you discarded in this way. (Pokémon ex, Pokémon V_atk, etc. have Rule Boxes.)"
+],
+"regulationMark": "J",
+"setId": "me5",
+"number": "78"
+},
+{
+"id": "me55-66",
+"name": "Mew ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 160,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [
+{
+"name": "Memory Helix",
+"text": "This Pokémon can use the attacks of any of your Benched Pokémon. (You still need the necessary Energy to use each attack.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "30",
+"name": "Teleportation Burst",
+"text": "You may switch this Pokémon with 1 of your Benched Pokémon."
+}
+],
+"rules": [
+"When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "J",
+"setId": "me55",
+"number": "66"
+},
+{
+"id": "rsv10pt5-80",
+"name": "Brave Bangle",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"If the Pokémon this card is attached to doesn't have a Rule Box, the attacks it uses do 30 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance). (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached.",
+"Attach a Pokémon Tool to 1 of your Pokémon that doesn't already have a Pokémon Tool attached."
+],
+"regulationMark": "I",
+"setId": "rsv10pt5",
+"number": "80"
+},
+{
+"id": "rsv10pt5-84",
+"name": "Hilda",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for an Evolution Pokémon and an Energy card, reveal them, and put them into your hand. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "rsv10pt5",
+"number": "84"
+},
+{
+"id": "sv1-186",
+"name": "Pokégear 3.0",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Look at the top 7 cards of your deck. You may reveal a Supporter card you find there and put it into your hand. Shuffle the other cards back into your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "G",
+"setId": "sv1",
+"number": "186"
+},
+{
+"id": "sv10-10",
+"name": "Shaymin",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 80,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Flower Curtain",
+"text": "Prevent all damage done to your Benched Pokémon that don't have a Rule Box by attacks from your opponent's Pokémon. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "30",
+"name": "Smash Kick",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "10"
+},
+{
+"id": "sv10-11",
+"name": "Dwebble",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Ascension",
+"text": "Search your deck for a card that evolves from this Pokémon and put it onto this Pokémon to evolve it. Then, shuffle your deck."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "11"
+},
+{
+"id": "sv10-12",
+"name": "Crustle",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 150,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Dwebble",
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Mysterious Rock Inn",
+"text": "Prevent all damage done to this Pokémon by attacks from your opponent's Pokémon ex.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Grass",
+"Colorless",
+"Colorless"
+],
+"damage": "120",
+"name": "Superb Scissors",
+"text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "12"
+},
+{
+"id": "sv10-164",
+"name": "Energy Recycler",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Shuffle up to 5 Basic Energy cards from your discard pile into your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "164"
+},
+{
+"id": "sv10-168",
+"name": "Sacred Ash",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Shuffle up to 5 Pokémon from your discard pile into your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "168"
+},
+{
+"id": "sv10-40",
+"name": "Torchic",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Fire"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Collect",
+"text": "Draw a card."
+},
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Fire"
+],
+"damage": "10",
+"name": "Combustion",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "40"
+},
+{
+"id": "sv10-41",
+"name": "Combusken",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 100,
+"types": [
+"Fire"
+],
+"evolvesFrom": "Torchic",
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "20",
+"name": "Combustion",
+"text": ""
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Colorless"
+],
+"damage": "40×",
+"name": "Double Kick",
+"text": "Flip 2 coins. This attack does 40 damage for each heads."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "41"
+},
+{
+"id": "sv10-78",
+"name": "Zeraora",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 100,
+"types": [
+"Lightning"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "20",
+"name": "Scratch",
+"text": ""
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Lightning",
+"Lightning",
+"Lightning"
+],
+"damage": "",
+"name": "Thunder Raid",
+"text": "Discard all Energy from this Pokémon, and this attack does 210 damage to 1 of your opponent's Benched Pokémon ex. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv10",
+"number": "78"
+},
+{
+"id": "sv2-172",
+"name": "Boss's Orders (Ghetsis)",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Switch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "G",
+"setId": "sv2",
+"number": "172"
+},
+{
+"id": "sv5-113",
+"name": "Beldum",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Metal"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Metal"
+],
+"damage": "10",
+"name": "Dig Claws",
+"text": ""
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Colorless",
+"Colorless"
+],
+"damage": "50",
+"name": "Iron Tackle",
+"text": "This Pokémon also does 10 damage to itself."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "113"
+},
+{
+"id": "sv5-114",
+"name": "Metang",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 100,
+"types": [
+"Metal"
+],
+"evolvesFrom": "Beldum",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Metal Maker",
+"text": "Once during your turn, you may look at the top 4 cards of your deck and attach any number of Basic Metal Energy cards you find there to your Pokémon in any way you like. Shuffle the other cards and put them on the bottom of your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Colorless",
+"Colorless"
+],
+"damage": "60",
+"name": "Beam",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "114"
+},
+{
+"id": "sv5-123",
+"name": "Raging Bolt ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex",
+"Ancient"
+],
+"hp": 240,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Burst Roar",
+"text": "Discard your hand and draw 6 cards."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Lightning",
+"Fighting"
+],
+"damage": "70×",
+"name": "Bellowing Thunder",
+"text": "You may discard any amount of Basic Energy from your Pokémon. This attack does 70 damage for each card you discarded in this way."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "123"
+},
+{
+"id": "sv5-128",
+"name": "Dunsparce",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 60,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "10",
+"name": "Gnaw",
+"text": ""
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "30",
+"name": "Dig",
+"text": "Flip a coin. If heads, during your opponent's next turn, prevent all damage from and effects of attacks done to this Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "128"
+},
+{
+"id": "sv5-129",
+"name": "Dudunsparce",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 140,
+"types": [
+"Colorless"
+],
+"evolvesFrom": "Dunsparce",
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Run Away Draw",
+"text": "Once during your turn, you may draw 3 cards. If you drew any cards in this way, shuffle this Pokémon and all attached cards into your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "90",
+"name": "Land Crush",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "129"
+},
+{
+"id": "sv5-142",
+"name": "Bianca's Devotion",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Heal all damage from 1 of your Pokémon that has 30 HP or less remaining.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "142"
+},
+{
+"id": "sv5-145",
+"name": "Ciphermaniac's Codebreaking",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter",
+"Future"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for 2 cards, shuffle your deck, then put those cards on top of it in any order.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "145"
+},
+{
+"id": "sv5-146",
+"name": "Eri",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Your opponent reveals their hand, and you discard up to 2 Item cards you find there.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "146"
+},
+{
+"id": "sv5-147",
+"name": "Explorer's Guidance",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter",
+"Ancient"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Look at the top 6 cards of your deck and put 2 of them into your hand. Discard the other cards.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "147"
+},
+{
+"id": "sv5-152",
+"name": "Hero's Cape",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"The Pokémon this card is attached to gets +100 HP.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "152"
+},
+{
+"id": "sv5-161",
+"name": "Mist Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Colorless Energy.    Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon this card is attached to. (Existing effects are not removed. Damage is not an effect.)"
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "161"
+},
+{
+"id": "sv5-23",
+"name": "Rellor",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 50,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "30",
+"name": "Slight Intrusion",
+"text": "This Pokémon also does 10 damage to itself."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "23"
+},
+{
+"id": "sv5-24",
+"name": "Rabsca",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 70,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Rellor",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Spherical Shield",
+"text": "Prevent all damage from and effects of attacks from your opponent's Pokémon done to your Benched Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "10+",
+"name": "Psychic",
+"text": "This attack does 30 more damage for each Energy attached to your opponent's Active Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "24"
+},
+{
+"id": "sv5-25",
+"name": "Iron Leaves ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex",
+"Future"
+],
+"hp": 220,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Rapid Vernier",
+"text": "When you play this Pokémon from your hand onto your Bench during your turn, you may switch it with your Active Pokémon. If you do, you may move any amount of Energy from your other Pokémon to this Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Grass",
+"Grass",
+"Colorless"
+],
+"damage": "180",
+"name": "Prism Edge",
+"text": "During your next turn, this Pokémon can't attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "25"
+},
+{
+"id": "sv5-78",
+"name": "Flutter Mane",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"Ancient"
+],
+"hp": 90,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Midnight Fluttering",
+"text": "As long as this Pokémon is in the Active Spot, your opponent's Active Pokémon has no Abilities, except for Midnight Fluttering.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "90",
+"name": "Hex Hurl",
+"text": "Put 2 damage counters on your opponent's Benched Pokémon in any way you like."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "78"
+},
+{
+"id": "sv5-81",
+"name": "Iron Crown ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex",
+"Future"
+],
+"hp": 220,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Cobalt Command",
+"text": "Attacks used by your Future Pokémon, except any Iron Crown ex, do 20 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Psychic",
+"Colorless",
+"Colorless"
+],
+"damage": "",
+"name": "Twin Shotels",
+"text": "This attack does 50 damage to 2 of your opponent's Pokémon. This attack's damage isn't affected by Weakness or Resistance, or by any effects on those Pokémon."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv5",
+"number": "81"
+},
+{
+"id": "sv6-126",
+"name": "Applin",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 40,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Find a Friend",
+"text": "Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Grass",
+"Fire"
+],
+"damage": "30",
+"name": "Rolling Tackle",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "126"
+},
+{
+"id": "sv6-14",
+"name": "Grookey",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "10",
+"name": "Smash Kick",
+"text": ""
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Grass",
+"Grass"
+],
+"damage": "30",
+"name": "Branch Poke",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "14"
+},
+{
+"id": "sv6-141",
+"name": "Bloodmoon Ursaluna ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 260,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Seasoned Skill",
+"text": "Blood Moon used by this Pokémon costs Colorless less for each Prize card your opponent has taken.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 5,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "240",
+"name": "Blood Moon",
+"text": "During your next turn, this Pokémon can't attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "141"
+},
+{
+"id": "sv6-143",
+"name": "Bug Catching Set",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Look at the top 7 cards of your deck. You may reveal up to 2 in any combination of Grass Pokémon and Basic Grass Energy cards you find there and put them into your hand. Shuffle the other cards back into your deck.",
+"You may play any number of Item cards during your turn."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "143"
+},
+{
+"id": "sv6-149",
+"name": "Festival Grounds",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Each Pokémon that has any Energy attached (both yours and your opponent's) recovers from all Special Conditions and can't be affected by any Special Conditions.",
+"You may play only 1 Stadium card during your turn. Put it into the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "149"
+},
+{
+"id": "sv6-15",
+"name": "Thwackey",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 100,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Grookey",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Boom Boom Groove",
+"text": "Once during your turn, if your Active Pokémon has the Festival Lead Ability, you may search your deck for a card and put it into your hand. Then, shuffle your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Grass",
+"Grass"
+],
+"damage": "50",
+"name": "Beat",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "15"
+},
+{
+"id": "sv6-150",
+"name": "Handheld Fan",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), move an Energy from the Attacking Pokémon to 1 of your opponent's Benched Pokémon.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached.",
+"Attach a Pokémon Tool to 1 of your Pokémon that doesn't already have a Pokémon Tool attached."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "150"
+},
+{
+"id": "sv6-153",
+"name": "Jamming Tower",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Pokémon Tools attached to each Pokémon (both yours and your opponent's) have no effect.",
+"You may play only 1 Stadium card during your turn. Put it into the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "153"
+},
+{
+"id": "sv6-154",
+"name": "Kieran",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Choose 1:    • Switch your Active Pokémon with 1 of your Benched Pokémon.  • During this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon ex and Active Pokémon V (before applying Weakness and Resistance).",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "154"
+},
+{
+"id": "sv6-155",
+"name": "Lana's Aid",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Put up to 3 in any combination of Pokémon that don't have a Rule Box and Basic Energy cards from your discard pile into your hand. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "155"
+},
+{
+"id": "sv6-158",
+"name": "Lucky Helmet",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), draw 2 cards.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached.",
+"Attach a Pokémon Tool to 1 of your Pokémon that doesn't already have a Pokémon Tool attached."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "158"
+},
+{
+"id": "sv6-163",
+"name": "Secret Box",
+"supertype": "Trainer",
+"subtypes": [
+"Item",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can't have more than 1 ACE SPEC card in your deck.",
+"You can use this card only if you discard 3 other cards from your hand.    Search your deck for an Item card, a Pokémon Tool card, a Supporter card, and a Stadium card, reveal them, and put them into your hand. Then, shuffle your deck.",
+"You may play any number of Item cards during your turn.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "163"
+},
+{
+"id": "sv6-165",
+"name": "Unfair Stamp",
+"supertype": "Trainer",
+"subtypes": [
+"Item",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can't have more than 1 ACE SPEC card in your deck.",
+"You can use this card only if any of your Pokémon were Knocked Out during your opponent's last turn.    Each player shuffles their hand into their deck. Then, you draw 5 cards, and your opponent draws 2 cards.",
+"You may play any number of Item cards during your turn.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "165"
+},
+{
+"id": "sv6-166",
+"name": "Boomerang Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Colorless Energy.    If this card is discarded by an effect of an attack used by the Pokémon this card is attached to, attach this card from your discard pile to that Pokémon after attacking."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "166"
+},
+{
+"id": "sv6-167",
+"name": "Legacy Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can't have more than 1 ACE SPEC card in your deck.",
+"As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time.    If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, that player takes 1 fewer Prize card. This effect of your Legacy Energy can't be applied more than once per game.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "167"
+},
+{
+"id": "sv6-17",
+"name": "Applin",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 40,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "10+",
+"name": "Tumbling Attack",
+"text": "Flip a coin. If heads, this attack does 20 more damage."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "17"
+},
+{
+"id": "sv6-18",
+"name": "Dipplin",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 80,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Applin",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Festival Lead",
+"text": "If Festival Grounds is in play, this Pokémon may use an attack it has twice. If the first attack Knocks Out your opponent's Active Pokémon, you may attack again after your opponent chooses a new Active Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Grass"
+],
+"damage": "20×",
+"name": "Do the Wave",
+"text": "This attack does 20 damage for each of your Benched Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "18"
+},
+{
+"id": "sv6-25",
+"name": "Teal Mask Ogerpon ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"Tera",
+"ex"
+],
+"hp": 210,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Teal Dance",
+"text": "Once during your turn, you may attach a Basic Grass Energy card from your hand to this Pokémon. If you attached Energy to a Pokémon in this way, draw a card.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Grass",
+"Grass",
+"Grass"
+],
+"damage": "30+",
+"name": "Myriad Leaf Shower",
+"text": "This attack does 30 more damage for each Energy attached to both Active Pokémon."
+}
+],
+"rules": [
+"As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent's).",
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards.",
+"Tera: As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent's)."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "25"
+},
+{
+"id": "sv6-39",
+"name": "Chi-Yu",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 110,
+"types": [
+"Fire"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Allure",
+"text": "Draw 2 cards."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Colorless"
+],
+"damage": "60+",
+"name": "Ground Melter",
+"text": "If a Stadium is in play, this attack does 60 more damage. Then, discard that Stadium."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "39"
+},
+{
+"id": "sv6-44",
+"name": "Goldeen",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 50,
+"types": [
+"Water"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Festival Lead",
+"text": "If Festival Grounds is in play, this Pokémon may use an attack it has twice. If the first attack Knocks Out your opponent's Active Pokémon, you may attack again after your opponent chooses a new Active Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "10",
+"name": "Whirlpool",
+"text": "Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "44"
+},
+{
+"id": "sv6-64",
+"name": "Wellspring Mask Ogerpon ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"Tera",
+"ex"
+],
+"hp": 210,
+"types": [
+"Water"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "20",
+"name": "Sob",
+"text": "During your opponent's next turn, the Defending Pokémon can't retreat."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Water",
+"Colorless",
+"Colorless"
+],
+"damage": "100",
+"name": "Torrential Pump",
+"text": "You may shuffle 3 Energy attached to this Pokémon into your deck. If you do, this attack also does 120 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [
+"As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent's).",
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards.",
+"Tera: As long as this Pokémon is on your Bench, prevent all damage done to this Pokémon by attacks (both yours and your opponent's)."
+],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "64"
+},
+{
+"id": "sv6-93",
+"name": "Enamorus",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 120,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "30",
+"name": "Heart Sign",
+"text": ""
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Psychic",
+"Colorless",
+"Colorless"
+],
+"damage": "80+",
+"name": "Love Resonance",
+"text": "If any of your Pokémon in play are the same type as any of your opponent's Pokémon in play, this attack does 120 more damage."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "93"
+},
+{
+"id": "sv6pt5-39",
+"name": "Pecharunt ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 190,
+"types": [
+"Darkness"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Subjugating Chains",
+"text": "Once during your turn, you may switch 1 of your Benched Darkness Pokémon, except any Pecharunt ex, with your Active Pokémon. If you do, the new Active Pokémon is now Poisoned. You can't use more than 1 Subjugating Chains Ability each turn.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Darkness",
+"Darkness"
+],
+"damage": "60×",
+"name": "Irritated Outburst",
+"text": "This attack does 60 damage for each Prize card your opponent has taken."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "39"
+},
+{
+"id": "sv6pt5-40",
+"name": "Genesect",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 110,
+"types": [
+"Metal"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "ACE Nullifier",
+"text": "If this Pokémon has a Pokémon Tool attached, your opponent can't play any ACE SPEC cards from their hand.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Colorless",
+"Colorless"
+],
+"damage": "100",
+"name": "Magnetic Blast",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "40"
+},
+{
+"id": "sv6pt5-47",
+"name": "Kyurem",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 130,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Plasma Bane",
+"text": "If your opponent has any cards in their discard pile that have \"Colress\" in the name, this Pokémon can use the Trifrost attack for Colorless.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 5,
+"cost": [
+"Water",
+"Water",
+"Metal",
+"Metal",
+"Colorless"
+],
+"damage": "",
+"name": "Trifrost",
+"text": "Discard all Energy from this Pokémon. This attack does 110 damage to 3 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "47"
+},
+{
+"id": "sv6pt5-54",
+"name": "Academy at Night",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Once during each player's turn, that player may put a card from their hand on top of their deck.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "54"
+},
+{
+"id": "sv6pt5-6",
+"name": "Tapu Bulu",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 140,
+"types": [
+"Grass"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 4,
+"cost": [
+"Grass",
+"Grass",
+"Colorless",
+"Colorless"
+],
+"damage": "220",
+"name": "Wood Hammer",
+"text": "This Pokémon also does 30 damage to itself."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "6"
+},
+{
+"id": "sv6pt5-64",
+"name": "Xerosic's Machinations",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Your opponent discards cards from their hand until they have 3 cards in their hand.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "64"
+},
+{
+"id": "sv7-131",
+"name": "Area Zero Underdepths",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Each player who has any Tera Pokémon in play can have up to 8 Pokémon on their Bench.    If a player no longer has any Tera Pokémon in play, that player discards Pokémon from their Bench until they have 5. When this card leaves play, both players discard Pokémon from their Bench until they have 5, and the player who played this card discards first.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "131"
+},
+{
+"id": "sv7-132",
+"name": "Briar",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You can use this card only if your opponent has exactly 2 Prize cards remaining.    During this turn, if your opponent's Active Pokémon is Knocked Out by damage from an attack used by your Tera Pokémon, take 1 more Prize card.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "132"
+},
+{
+"id": "sv7-133",
+"name": "Crispin",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for up to 2 Basic Energy cards of different types, reveal them, and put 1 of them into your hand. Attach the other to 1 of your Pokémon. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "133"
+},
+{
+"id": "sv7-14",
+"name": "Hydrapple ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2",
+"ex"
+],
+"hp": 330,
+"types": [
+"Grass"
+],
+"evolvesFrom": "Dipplin",
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Ripening Charge",
+"text": "Once during your turn, you may attach a Basic Grass Energy card from your hand to 1 of your Pokémon. If you attached Energy to a Pokémon in this way, heal 30 damage from that Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "30+",
+"name": "Syrup Storm",
+"text": "This attack does 30 more damage for each Grass Energy attached to all of your Pokémon."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "14"
+},
+{
+"id": "sv7-57",
+"name": "Slowpoke",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 80,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Dangle Tail",
+"text": "Put a Pokémon from your discard pile into your hand."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Colorless"
+],
+"damage": "30",
+"name": "Tackle",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "57"
+},
+{
+"id": "sv7-58",
+"name": "Slowking",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 120,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Slowpoke",
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Colorless"
+],
+"damage": "",
+"name": "Seek Inspiration",
+"text": "Discard the top card of your deck, and if that card is a Pokémon that doesn't have a Rule Box, choose 1 of its attacks and use it as this attack. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)"
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Psychic",
+"Psychic",
+"Colorless"
+],
+"damage": "120",
+"name": "Super Psy Bolt",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv7",
+"number": "58"
+},
+{
+"id": "sv8-170",
+"name": "Cyrano",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for up to 3 Pokémon ex, reveal them, and put them into your hand. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "170"
+},
+{
+"id": "sv8-185",
+"name": "Precious Trolley",
+"supertype": "Trainer",
+"subtypes": [
+"Item",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for any number of Basic Pokémon and put them onto your Bench. Then, shuffle your deck.",
+"You may play any number of Item cards during your turn.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "185"
+},
+{
+"id": "sv8-191",
+"name": "Enriching Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special",
+"ACE SPEC"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Colorless Energy.  When you attach this card from your hand to a Pokémon, draw 4 cards.",
+"ACE SPEC: You can't have more than 1 ACE SPEC card in your deck."
+],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "191"
+},
+{
+"id": "sv8-56",
+"name": "Chien-Pao",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 120,
+"types": [
+"Water"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Snow Sink",
+"text": "When you play this Pokémon from your hand onto your Bench during your turn, you may discard a Stadium in play.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Water",
+"Water",
+"Colorless"
+],
+"damage": "120",
+"name": "Icicle Loop",
+"text": "Put an Energy attached to this Pokémon into your hand."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "56"
+},
+{
+"id": "sv8-76",
+"name": "Latias ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 210,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Skyliner",
+"text": "Your Basic Pokémon in play have no Retreat Cost.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Psychic",
+"Psychic",
+"Colorless"
+],
+"damage": "200",
+"name": "Eon Blade",
+"text": "During your next turn, this Pokémon can't attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "76"
+},
+{
+"id": "sv8pt5-21",
+"name": "Seaking",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 110,
+"types": [
+"Water"
+],
+"evolvesFrom": "Goldeen",
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Festival Lead",
+"text": "If Festival Grounds is in play, this Pokémon may use an attack it has twice. If the first attack Knocks Out your opponent's Active Pokémon, you may attack again after your opponent chooses a new Active Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "60",
+"name": "Rapid Draw",
+"text": "Draw 2 cards."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "21"
+},
+{
+"id": "sv8pt5-35",
+"name": "Duskull",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 60,
+"types": [
+"Psychic"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Psychic"
+],
+"damage": "",
+"name": "Come and Get You",
+"text": "Put up to 3 Duskull from your discard pile onto your Bench."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Psychic"
+],
+"damage": "30",
+"name": "Mumble",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "35"
+},
+{
+"id": "sv8pt5-36",
+"name": "Dusclops",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 90,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Duskull",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Cursed Blast",
+"text": "Once during your turn, you may put 5 damage counters on 1 of your opponent's Pokémon. If you use this Ability, this Pokémon is Knocked Out.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Psychic"
+],
+"damage": "50",
+"name": "Will-O-Wisp",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "36"
+},
+{
+"id": "sv8pt5-37",
+"name": "Dusknoir",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2"
+],
+"hp": 160,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Dusclops",
+"convertedRetreatCost": 3,
+"abilities": [
+{
+"name": "Cursed Blast",
+"text": "Once during your turn, you may put 13 damage counters on 1 of your opponent's Pokémon. If you use this Ability, this Pokémon is Knocked Out.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Psychic",
+"Psychic",
+"Colorless"
+],
+"damage": "150",
+"name": "Shadow Bind",
+"text": "During your opponent's next turn, the Defending Pokémon can't retreat."
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "37"
+},
+{
+"id": "sv9-120",
+"name": "Dunsparce",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Colorless"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "",
+"name": "Trading Places",
+"text": "Switch this Pokémon with 1 of your Benched Pokémon."
+},
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "20",
+"name": "Ram",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "120"
+},
+{
+"id": "sv9-121",
+"name": "Dudunsparce ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1",
+"ex"
+],
+"hp": 270,
+"types": [
+"Colorless"
+],
+"evolvesFrom": "Dunsparce",
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 1,
+"cost": [
+"Colorless"
+],
+"damage": "60×",
+"name": "Tenacious Tail",
+"text": "This attack does 60 damage for each of your opponent's Pokémon ex in play."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Colorless",
+"Colorless",
+"Colorless"
+],
+"damage": "150",
+"name": "Destructive Drill",
+"text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "121"
+},
+{
+"id": "sv9-143",
+"name": "Black Belt's Training",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance).",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv9",
+"number": "143"
+},
+{
+"id": "sv9-146",
+"name": "Brock's Scouting",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Search your deck for up to 2 Basic Pokémon or 1 Evolution Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "146"
+},
+{
+"id": "sv9-151",
+"name": "Lillie's Pearl",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"If the Lillie's Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, that player takes 1 fewer Prize card.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "151"
+},
+{
+"id": "sv9-152",
+"name": "N's Castle",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.",
+"You may play only 1 Stadium card during your turn. Put it next to the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "152"
+},
+{
+"id": "sv9-159",
+"name": "Spiky Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Colorless Energy.  If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), put 2 damage counters on the Attacking Pokémon."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "159"
+},
+{
+"id": "sv9-24",
+"name": "Blaziken ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2",
+"ex"
+],
+"hp": 320,
+"types": [
+"Fire"
+],
+"evolvesFrom": "Combusken",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Seething Spirit",
+"text": "Once during your turn, you may attach a Basic Energy card from your discard pile to 1 of your Pokémon.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Colorless"
+],
+"damage": "200",
+"name": "Smolder-sault",
+"text": "During your next turn, this Pokémon can't attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "H",
+"setId": "sv9",
+"number": "24"
+},
+{
+"id": "swsh12pt5-152",
+"name": "Grass Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "152"
+},
+{
+"id": "swsh12pt5-153",
+"name": "Fire Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "153"
+},
+{
+"id": "swsh12pt5-154",
+"name": "Water Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "154"
+},
+{
+"id": "swsh12pt5-155",
+"name": "Lightning Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "155"
+},
+{
+"id": "swsh12pt5-156",
+"name": "Psychic Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "156"
+},
+{
+"id": "swsh12pt5-157",
+"name": "Fighting Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "157"
+},
+{
+"id": "swsh12pt5-158",
+"name": "Darkness Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "158"
+},
+{
+"id": "swsh12pt5-159",
+"name": "Metal Energy",
+"supertype": "Energy",
+"subtypes": [
+"Basic"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [],
+"regulationMark": null,
+"setId": "swsh12pt5",
+"number": "159"
+},
+{
+"id": "zsv10pt5-67",
+"name": "Genesect ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic",
+"ex"
+],
+"hp": 220,
+"types": [
+"Metal"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Metallic Signal",
+"text": "Once during your turn, you may search your deck for up to 2 Evolution Metal Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Metal",
+"Metal",
+"Colorless"
+],
+"damage": "150",
+"name": "Protect Charge",
+"text": "During your opponent's next turn, this Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "zsv10pt5",
+"number": "67"
+},
+{
+"id": "zsv10pt5-86",
+"name": "Prism Energy",
+"supertype": "Energy",
+"subtypes": [
+"Special"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"As long as this card is attached to a Pokémon, it provides Colorless Energy.  If this card is attached to a Basic Pokémon, this card provides every type of Energy but provides only 1 Energy at a time."
+],
+"regulationMark": "I",
+"setId": "zsv10pt5",
+"number": "86"
+}
+]

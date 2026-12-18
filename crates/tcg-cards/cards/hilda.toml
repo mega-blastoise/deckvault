@@ -1,0 +1,10 @@
+name = "Hilda"
+text = '''
+Search your deck for an Evolution Pokémon and an Energy card, reveal them, and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search_each = { slots = [{ evolution = true }, { supertype = "energy" }], to = "hand", reveal = true } },
+  "shuffle_deck",
+]

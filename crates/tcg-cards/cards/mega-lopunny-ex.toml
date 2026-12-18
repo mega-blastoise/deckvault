@@ -1,0 +1,13 @@
+name = "Mega Lopunny ex"
+text = '''
+Attack Gale Thrust [Colorless] 60+: If this Pokémon moved from your Bench to the Active Spot this turn, this attack does 170 more damage.
+Attack Spiky Hopper [Colorless,Colorless] 160: This attack's damage isn't affected by any effects on your opponent's Active Pokémon.'''
+status = "provisional"
+
+[[attacks]]
+name = "Gale Thrust"
+steps = [{ add_damage = { amount = 170, if = "this_moved_to_active_this_turn" } }]
+
+[[attacks]]
+name = "Spiky Hopper"
+ignore_defender_effects = true

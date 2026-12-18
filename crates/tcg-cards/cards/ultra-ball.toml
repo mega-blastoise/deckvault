@@ -1,0 +1,11 @@
+name = "Ultra Ball"
+text = '''
+You can use this card only if you discard 2 other cards from your hand. Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+cost = [{ discard = { from = "hand", max = 2 } }]
+steps = [
+  { search = { filter = { supertype = "pokemon" }, max = 1, to = "hand", reveal = true } },
+  "shuffle_deck",
+]

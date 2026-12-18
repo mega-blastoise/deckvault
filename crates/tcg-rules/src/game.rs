@@ -1,0 +1,2138 @@
+//! The game: setup, turn structure, legal actions, and the effect
+//! interpreter (DESIGN.md §4.2).
+//!
+//! The engine advances until a player must choose, then returns a
+//! `Decision` with concrete options. Effects are step lists on a frame stack,
+//! so a choice in the middle of an effect parks the stack until answered.
+//! There are no callbacks and no coroutines in card code.
+
+use crate::catalog::{CardIdx, CardInfo, Catalog, Kind};
+use crate::state::{check_invariants, Event, Inst, Player, Slot, SlotId};
+use rand::seq::SliceRandom;
+use rand::SeedableRng;
+use rand_chacha::ChaCha8Rng;
+use std::sync::Arc;
+use tcg_effects::{
+    Amount, Cond, Dest, Distinct, EnergyType, Filter, Provides, Rest, Stage, Step, Steps, Target,
+    TrainerKind, Trigger, Who, Zone,
+};
+
+// ───────────────────────────── decisions ─────────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    PlayBasic(Inst),
+    Evolve(Inst, SlotId),
+    PlayTrainer(Inst),
+    AttachTool(Inst, SlotId),
+    AttachEnergy(Inst, SlotId),
+    UseAbility(SlotId, u8),
+    Retreat(SlotId),
+    Attack(u8),
+    EndTurn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opt {
+    Action(Action),
+    Card(Inst),
+    Slot(SlotId),
+    Mode(u8),
+    Yes,
+    No,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prompt {
+    Main,
+    SetupActive,
+    SetupBench,
+    NewActive,
+    Search,
+    Pick,
+    Discard,
+    MoveSelection,
+    AttachCards,
+    AttachTarget,
+    SwitchTarget,
+    EvolveTarget,
+    Mode,
+    UseTriggered,
+    RetreatEnergy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Constraint {
+    None,
+    DistinctEnergyType,
+}
+
+/// A choice a player must make. The answer is a set of option indices,
+/// between `min` and `max` of them.
+#[derive(Debug, Clone)]
+pub struct Decision {
+    pub actor: u8,
+    pub prompt: Prompt,
+    pub options: Vec<Opt>,
+    pub min: usize,
+    pub max: usize,
+    pub constraint: Constraint,
+    /// The card whose effect asks, if any.
+    pub source: Option<CardIdx>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    Winner(u8),
+    /// Goldfish games stop after the configured number of turns.
+    Stopped,
+    /// The engine hit something it can't run (an unimplemented escape hatch).
+    Unsupported(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// Player 1 has no deck and takes empty turns.
+    pub goldfish: bool,
+    /// Goldfish: stop after player 0 has taken this many turns.
+    pub max_turns: u16,
+    /// Check invariants after every answer (DESIGN.md §5).
+    pub check_invariants: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            goldfish: true,
+            max_turns: 3,
+            check_invariants: cfg!(debug_assertions),
+        }
+    }
+}
+
+// ───────────────────────────── internals ─────────────────────────────
+
+#[derive(Debug, Clone)]
+enum Phase {
+    Setup(u8),
+    Main,
+}
+
+#[derive(Debug, Clone)]
+enum Done {
+    Nothing,
+    Trainer(Inst),
+    Attack { slot: SlotId, attack: u8 },
+}
+
+#[derive(Debug, Clone)]
+struct Frame {
+    steps: Steps,
+    pc: usize,
+    ctx: usize,
+    /// The root frame of an effect owns its context.
+    root: bool,
+    done: Done,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Ctx {
+    player: u8,
+    this: Option<SlotId>,
+    source: Option<CardIdx>,
+    is_attack: bool,
+    selection: Vec<Inst>,
+    last_moved: usize,
+    attach_target: Option<SlotId>,
+    damage: u16,
+}
+
+#[derive(Debug, Clone, Default)]
+struct StepState {
+    stage: u8,
+    cards: Vec<Inst>,
+    picked: Vec<Inst>,
+}
+
+#[derive(Debug, Clone)]
+enum Cont {
+    SetupActive(u8),
+    SetupBench(u8),
+    NewActive(u8),
+    Main,
+    Step(StepState),
+    Triggered { slot: SlotId, ability: u8 },
+    Mode { inst: Inst },
+    RetreatEnergy { to: SlotId },
+}
+
+#[derive(Debug, Clone)]
+enum Flow {
+    Next,
+    Ask(Decision, StepState),
+    Push(Steps),
+    Fail(String),
+}
+
+#[derive(Debug, Clone)]
+struct Queued {
+    player: u8,
+    slot: SlotId,
+    ability: u8,
+}
+
+/// Energy an attached card provides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prov {
+    Type(EnergyType),
+    Any,
+}
+
+#[derive(Debug, Clone)]
+pub struct Game {
+    pub cat: Arc<Catalog>,
+    /// Per card instance: catalog index and owner.
+    pub cards: Vec<(CardIdx, u8)>,
+    pub players: [Player; 2],
+    /// Global turn number, starting at 1.
+    pub turn: u16,
+    pub current: u8,
+    pub first: u8,
+    pub stadium: Option<Inst>,
+    pub log: Vec<Event>,
+    turn_log_start: usize,
+    rng: ChaCha8Rng,
+    next_slot: SlotId,
+    phase: Phase,
+    frames: Vec<Frame>,
+    ctxs: Vec<Ctx>,
+    queued: Vec<Queued>,
+    pending: Option<(Decision, Cont)>,
+    pub outcome: Option<Outcome>,
+    pub opts: Options,
+    deck_sizes: [usize; 2],
+    actions_this_turn: u32,
+    decklists: [Vec<CardIdx>; 2],
+}
+
+const MAX_ACTIONS_PER_TURN: u32 = 400;
+
+/// How many cards a player must choose when an effect says "up to", or
+/// names an exact number, given what can be chosen (rulebook p.21).
+///
+/// - Searching a hidden zone for a kind of card may find nothing.
+/// - "Up to" allows 0 in attacks and at least 1 elsewhere.
+/// - Otherwise choose as many as named, or all there are.
+pub fn choice_min(
+    is_attack: bool,
+    up_to: bool,
+    hidden: bool,
+    filter_any: bool,
+    max: usize,
+    available: usize,
+) -> usize {
+    if hidden && !filter_any {
+        0
+    } else if up_to {
+        if is_attack {
+            0
+        } else {
+            available.min(1)
+        }
+    } else {
+        max.min(available)
+    }
+}
+
+impl Game {
+    /// A new game. In goldfish mode `decks[1]` should be empty.
+    pub fn new(
+        cat: Arc<Catalog>,
+        decks: [Vec<CardIdx>; 2],
+        first: u8,
+        seed: u64,
+        opts: Options,
+    ) -> Game {
+        let mut cards = Vec::new();
+        let mut players: [Player; 2] = Default::default();
+        for (p, deck) in decks.iter().enumerate() {
+            for &c in deck {
+                players[p].deck.push(cards.len() as Inst);
+                cards.push((c, p as u8));
+            }
+        }
+        let deck_sizes = [decks[0].len(), decks[1].len()];
+        let mut g = Game {
+            cat,
+            cards,
+            players,
+            turn: 0,
+            current: first,
+            first,
+            stadium: None,
+            log: Vec::new(),
+            turn_log_start: 0,
+            rng: ChaCha8Rng::seed_from_u64(seed),
+            next_slot: 1,
+            phase: Phase::Setup(0),
+            frames: Vec::new(),
+            ctxs: Vec::new(),
+            queued: Vec::new(),
+            pending: None,
+            outcome: None,
+            opts,
+            deck_sizes,
+            actions_this_turn: 0,
+            decklists: decks,
+        };
+        g.advance();
+        g
+    }
+
+    /// A game in the main phase of player 0's turn, from explicit zones
+    /// (`testing::Board`). `turns_taken` counts player 0's turns including this one.
+    pub(crate) fn from_board(
+        cat: Arc<Catalog>,
+        cards: Vec<(CardIdx, u8)>,
+        mut players: [Player; 2],
+        turns_taken: u16,
+        first: u8,
+        opts: Options,
+    ) -> Game {
+        let deck_sizes = [players[0].card_count(), players[1].card_count()];
+        let decklists = [0u8, 1].map(|p| cards.iter().filter(|c| c.1 == p).map(|c| c.0).collect());
+        players[0].turns_taken = turns_taken;
+        let turn = turns_taken * 2 - if first == 0 { 1 } else { 0 };
+        let next_slot = players
+            .iter()
+            .flat_map(|p| p.slots())
+            .map(|s| s.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let mut g = Game {
+            cat,
+            cards,
+            players,
+            turn,
+            current: 0,
+            first,
+            stadium: None,
+            log: vec![Event::TurnStarted { player: 0, turn }],
+            turn_log_start: 0,
+            rng: ChaCha8Rng::seed_from_u64(7),
+            next_slot,
+            phase: Phase::Main,
+            frames: Vec::new(),
+            ctxs: Vec::new(),
+            queued: Vec::new(),
+            pending: None,
+            outcome: None,
+            opts,
+            deck_sizes,
+            actions_this_turn: 0,
+            decklists,
+        };
+        g.advance();
+        g
+    }
+
+    /// The decision waiting for an answer, or `None` when the game is over.
+    pub fn decision(&self) -> Option<&Decision> {
+        if self.outcome.is_some() {
+            return None;
+        }
+        self.pending.as_ref().map(|(d, _)| d)
+    }
+
+    pub fn info(&self, i: Inst) -> &CardInfo {
+        self.cat.get(self.cards[i as usize].0)
+    }
+
+    pub fn idx(&self, i: Inst) -> CardIdx {
+        self.cards[i as usize].0
+    }
+
+    pub fn observe(&self, me: u8) -> Observation<'_> {
+        Observation { g: self, me }
+    }
+
+    /// Answer the pending decision with option indices.
+    pub fn answer(&mut self, picks: &[usize]) -> Result<(), String> {
+        let (d, cont) = self.pending.take().ok_or("no decision pending")?;
+        if let Err(e) = validate(&d, picks, self) {
+            self.pending = Some((d, cont));
+            return Err(e);
+        }
+        let chosen: Vec<Opt> = picks.iter().map(|&i| d.options[i]).collect();
+        self.dispatch(cont, chosen);
+        self.advance();
+        if self.opts.check_invariants {
+            check_invariants(&self.players, self.deck_sizes)
+                .map_err(|e| format!("invariant: {e}"))?;
+        }
+        Ok(())
+    }
+
+    // ─────────────────────── the main loop ───────────────────────
+
+    fn advance(&mut self) {
+        while self.outcome.is_none() && self.pending.is_none() {
+            if !self.frames.is_empty() {
+                self.run_frames();
+                continue;
+            }
+            // Between effects: replace a missing Active, then offer triggers.
+            if let Phase::Main = self.phase {
+                let p = self.current;
+                if self.lost_active(p) {
+                    continue;
+                }
+                if let Some(q) = self.queued.pop() {
+                    self.offer_trigger(q);
+                    continue;
+                }
+            }
+            match self.phase.clone() {
+                Phase::Setup(p) => self.setup(p),
+                Phase::Main => {
+                    let p = self.current;
+                    let options: Vec<Opt> =
+                        self.legal_actions(p).into_iter().map(Opt::Action).collect();
+                    self.ask(
+                        Decision {
+                            actor: p,
+                            prompt: Prompt::Main,
+                            options,
+                            min: 1,
+                            max: 1,
+                            constraint: Constraint::None,
+                            source: None,
+                        },
+                        Cont::Main,
+                    );
+                }
+            }
+        }
+    }
+
+    fn ask(&mut self, d: Decision, cont: Cont) {
+        self.pending = Some((d, cont));
+    }
+
+    /// If player `p` has no Active Pokémon, ask for a new one or end the game.
+    fn lost_active(&mut self, p: u8) -> bool {
+        let pl = &self.players[p as usize];
+        if pl.active.is_some() || self.deck_sizes[p as usize] == 0 {
+            return false;
+        }
+        if pl.bench.is_empty() {
+            self.outcome = Some(Outcome::Winner(1 - p));
+            return true;
+        }
+        let options = pl.bench.iter().map(|s| Opt::Slot(s.id)).collect();
+        self.ask(
+            Decision {
+                actor: p,
+                prompt: Prompt::NewActive,
+                options,
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: None,
+            },
+            Cont::NewActive(p),
+        );
+        true
+    }
+
+    // ─────────────────────── setup (rulebook p.8, p.18) ───────────────────────
+
+    fn setup(&mut self, p: u8) {
+        if self.deck_sizes[p as usize] == 0 {
+            return self.after_setup(p);
+        }
+        let mut rng = self.rng.clone();
+        let cat = self.cat.clone();
+        let cards = &self.cards;
+        let pl = &mut self.players[p as usize];
+        loop {
+            pl.deck.shuffle(&mut rng);
+            for _ in 0..7 {
+                if let Some(c) = pl.deck.pop() {
+                    pl.hand.push(c);
+                }
+            }
+            if pl
+                .hand
+                .iter()
+                .any(|&c| cat.get(cards[c as usize].0).is_basic_pokemon())
+            {
+                break;
+            }
+            pl.mulligans += 1;
+            pl.deck.append(&mut pl.hand);
+        }
+        self.rng = rng;
+        let options = self.basics_in_hand(p).into_iter().map(Opt::Card).collect();
+        self.ask(
+            Decision {
+                actor: p,
+                prompt: Prompt::SetupActive,
+                options,
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: None,
+            },
+            Cont::SetupActive(p),
+        );
+    }
+
+    fn basics_in_hand(&self, p: u8) -> Vec<Inst> {
+        self.players[p as usize]
+            .hand
+            .iter()
+            .copied()
+            .filter(|&c| self.info(c).is_basic_pokemon())
+            .collect()
+    }
+
+    fn after_setup(&mut self, p: u8) {
+        if p == 0 {
+            self.phase = Phase::Setup(1);
+            return;
+        }
+        for pl in self.players.iter_mut() {
+            for _ in 0..6 {
+                if let Some(c) = pl.deck.pop() {
+                    pl.prizes.push(c);
+                }
+            }
+        }
+        self.phase = Phase::Main;
+        self.start_turn(self.first);
+    }
+
+    // ─────────────────────── turns (rulebook p.9–14) ───────────────────────
+
+    fn start_turn(&mut self, p: u8) {
+        self.turn += 1;
+        self.current = p;
+        self.actions_this_turn = 0;
+        self.turn_log_start = self.log.len();
+        let pl = &mut self.players[p as usize];
+        pl.turns_taken += 1;
+        pl.supporter_played = false;
+        pl.stadium_played = false;
+        pl.energy_attached = false;
+        pl.retreated = false;
+        pl.groups_used.clear();
+        self.log.push(Event::TurnStarted {
+            player: p,
+            turn: self.turn,
+        });
+        if self.deck_sizes[p as usize] == 0 && self.opts.goldfish {
+            return self.end_turn();
+        }
+        if self.players[p as usize].deck.is_empty() {
+            self.outcome = Some(Outcome::Winner(1 - p));
+            return;
+        }
+        self.draw(p, 1);
+    }
+
+    fn end_turn(&mut self) {
+        let p = self.current;
+        if self.opts.goldfish
+            && p == 0
+            && self.opts.max_turns > 0
+            && self.players[0].turns_taken >= self.opts.max_turns
+        {
+            self.outcome = Some(Outcome::Stopped);
+            return;
+        }
+        self.start_turn(1 - p);
+    }
+
+    fn is_first_turn_of_first_player(&self, p: u8) -> bool {
+        p == self.first && self.players[p as usize].turns_taken == 1
+    }
+
+    /// Every legal main-phase action. Identical cards in hand give one action.
+    pub fn legal_actions(&self, p: u8) -> Vec<Action> {
+        let pl = &self.players[p as usize];
+        let mut out = Vec::new();
+        let mut seen: Vec<CardIdx> = Vec::new();
+        let slots: Vec<&Slot> = pl.slots().collect();
+        for &c in &pl.hand {
+            let ci = self.idx(c);
+            if seen.contains(&ci) {
+                continue;
+            }
+            seen.push(ci);
+            let info = self.info(c);
+            match info.kind {
+                Kind::Pokemon {
+                    stage: Stage::Basic,
+                } => {
+                    if pl.bench.len() < 5 {
+                        out.push(Action::PlayBasic(c));
+                    }
+                }
+                Kind::Pokemon { .. } => {
+                    if pl.turns_taken > 1 {
+                        for s in &slots {
+                            if self.can_evolve_onto(c, s) {
+                                out.push(Action::Evolve(c, s.id));
+                            }
+                        }
+                    }
+                }
+                Kind::Trainer(TrainerKind::Tool) => {
+                    if info.def.is_some() {
+                        for s in &slots {
+                            if s.tool.is_none() {
+                                out.push(Action::AttachTool(c, s.id));
+                            }
+                        }
+                    }
+                }
+                Kind::Trainer(k) => {
+                    let allowed = match k {
+                        TrainerKind::Supporter => {
+                            !pl.supporter_played && !self.is_first_turn_of_first_player(p)
+                        }
+                        TrainerKind::Stadium => {
+                            !pl.stadium_played
+                                && self.stadium.is_none_or(|s| self.info(s).name != info.name)
+                        }
+                        _ => true,
+                    };
+                    if allowed && self.trainer_playable(p, c) {
+                        out.push(Action::PlayTrainer(c));
+                    }
+                }
+                Kind::Energy { .. } => {
+                    if !pl.energy_attached {
+                        for s in &slots {
+                            out.push(Action::AttachEnergy(c, s.id));
+                        }
+                    }
+                }
+            }
+        }
+        for s in &slots {
+            let top = self.idx(s.top());
+            if let Some(def) = &self.cat.get(top).def {
+                for (n, a) in def.abilities.iter().enumerate() {
+                    if a.trigger != Trigger::Activated {
+                        continue;
+                    }
+                    if a.once_per_turn
+                        && s.abilities_turn == self.turn
+                        && s.abilities_used & (1 << n) != 0
+                    {
+                        continue;
+                    }
+                    if a.limit_group
+                        .as_ref()
+                        .is_some_and(|g| pl.groups_used.contains(g))
+                    {
+                        continue;
+                    }
+                    let ctx = Ctx {
+                        player: p,
+                        this: Some(s.id),
+                        source: Some(top),
+                        ..Default::default()
+                    };
+                    if a.requires.iter().all(|c| self.eval(&ctx, c))
+                        && self.cost_payable(&ctx, &a.cost)
+                    {
+                        out.push(Action::UseAbility(s.id, n as u8));
+                    }
+                }
+            }
+        }
+        if let Some(a) = &pl.active {
+            if !pl.retreated && a.energy.len() >= self.info(a.top()).retreat as usize {
+                for b in &pl.bench {
+                    out.push(Action::Retreat(b.id));
+                }
+            }
+            if !self.is_first_turn_of_first_player(p) {
+                for (n, atk) in self.info(a.top()).attacks.iter().enumerate() {
+                    if can_pay(&atk.cost, &self.provided(a)) {
+                        out.push(Action::Attack(n as u8));
+                    }
+                }
+            }
+        }
+        out.push(Action::EndTurn);
+        out
+    }
+
+    fn can_evolve_onto(&self, card: Inst, s: &Slot) -> bool {
+        let info = self.info(card);
+        info.evolves_from.as_deref() == Some(self.info(s.top()).name.as_str())
+            && s.entered_turn < self.turn
+            && s.evolved_turn != self.turn
+    }
+
+    fn trainer_playable(&self, p: u8, c: Inst) -> bool {
+        let Some(def) = &self.info(c).def else {
+            return false;
+        };
+        let Some(play) = &def.play else { return false };
+        let ctx = Ctx {
+            player: p,
+            source: Some(self.idx(c)),
+            ..Default::default()
+        };
+        if !play.requires.iter().all(|r| self.eval(&ctx, r)) {
+            return false;
+        }
+        // Costs exclude the card being played.
+        let mut pl = self.players[p as usize].clone();
+        pl.hand.retain(|&x| x != c);
+        if !self.cost_payable_for(&pl, &ctx, &play.cost) {
+            return false;
+        }
+        if !play.modes.is_empty() {
+            return play.modes.iter().any(|m| {
+                m.requires.iter().all(|r| self.eval(&ctx, r))
+                    && self.first_step_possible(p, &m.steps)
+            });
+        }
+        self.first_step_possible(p, &play.steps)
+    }
+
+    /// A card whose only effect can't happen can't be played (Switch with no
+    /// Bench, Rare Candy with no valid target).
+    fn first_step_possible(&self, p: u8, steps: &Steps) -> bool {
+        match steps.first() {
+            Some(Step::Switch { who: Who::You }) => !self.players[p as usize].bench.is_empty(),
+            Some(Step::EvolveFromHand { skip_stage_1 }) => {
+                !self.evolve_from_hand_options(p, *skip_stage_1).is_empty()
+            }
+            _ => true,
+        }
+    }
+
+    fn cost_payable(&self, ctx: &Ctx, cost: &Steps) -> bool {
+        self.cost_payable_for(&self.players[ctx.player as usize], ctx, cost)
+    }
+
+    fn cost_payable_for(&self, pl: &Player, _ctx: &Ctx, cost: &Steps) -> bool {
+        cost.iter().all(|s| match s {
+            Step::Discard {
+                from: Zone::Hand,
+                filter,
+                max,
+                ..
+            } => {
+                pl.hand
+                    .iter()
+                    .filter(|&&c| self.cat.matches(self.idx(c), filter))
+                    .count()
+                    >= max.limit()
+            }
+            _ => true,
+        })
+    }
+
+    pub fn provided(&self, s: &Slot) -> Vec<Prov> {
+        s.energy.iter().map(|&e| self.provides(e)).collect()
+    }
+
+    pub fn provides(&self, e: Inst) -> Prov {
+        let info = self.info(e);
+        if let Some(t) = info.energy_type {
+            return Prov::Type(t);
+        }
+        match info
+            .def
+            .as_ref()
+            .and_then(|d| d.energy.as_ref())
+            .map(|e| e.provides)
+        {
+            Some(Provides::AnyType) => Prov::Any,
+            Some(p) => Prov::Type(provides_type(p)),
+            // An unimplemented Special Energy counts as Colorless (flagged in coverage).
+            None => Prov::Type(EnergyType::Colorless),
+        }
+    }
+
+    // ─────────────────────── answering ───────────────────────
+
+    fn dispatch(&mut self, cont: Cont, chosen: Vec<Opt>) {
+        match cont {
+            Cont::SetupActive(p) => {
+                let Opt::Card(c) = chosen[0] else {
+                    unreachable!()
+                };
+                let pl = &mut self.players[p as usize];
+                pl.hand.retain(|&x| x != c);
+                let slot = self.new_slot(c, 0);
+                self.log.push(Event::PutInPlay {
+                    player: p,
+                    slot: slot.id,
+                    card: self.idx(c),
+                });
+                self.players[p as usize].active = Some(slot);
+                let options: Vec<Opt> = self.basics_in_hand(p).into_iter().map(Opt::Card).collect();
+                if options.is_empty() {
+                    return self.after_setup(p);
+                }
+                let max = options.len().min(5);
+                self.ask(
+                    Decision {
+                        actor: p,
+                        prompt: Prompt::SetupBench,
+                        options,
+                        min: 0,
+                        max,
+                        constraint: Constraint::None,
+                        source: None,
+                    },
+                    Cont::SetupBench(p),
+                );
+            }
+            Cont::SetupBench(p) => {
+                for o in chosen {
+                    let Opt::Card(c) = o else { unreachable!() };
+                    self.players[p as usize].hand.retain(|&x| x != c);
+                    let slot = self.new_slot(c, 0);
+                    self.log.push(Event::PutInPlay {
+                        player: p,
+                        slot: slot.id,
+                        card: self.idx(c),
+                    });
+                    self.players[p as usize].bench.push(slot);
+                }
+                self.after_setup(p);
+            }
+            Cont::NewActive(p) => {
+                let Opt::Slot(id) = chosen[0] else {
+                    unreachable!()
+                };
+                self.promote(p, id);
+            }
+            Cont::Main => {
+                let Opt::Action(a) = chosen[0] else {
+                    unreachable!()
+                };
+                self.actions_this_turn += 1;
+                if self.actions_this_turn > MAX_ACTIONS_PER_TURN {
+                    self.outcome = Some(Outcome::Unsupported("action limit per turn".into()));
+                    return;
+                }
+                self.act(a);
+            }
+            Cont::Step(st) => {
+                let f = self.frames.last().expect("a step is waiting");
+                let (steps, pc, ctx) = (f.steps.clone(), f.pc, f.ctx);
+                let flow = self.resume(&steps[pc], ctx, st, chosen);
+                self.apply_flow(flow);
+            }
+            Cont::Triggered { slot, ability } => {
+                if chosen[0] == Opt::Yes {
+                    let p = self.current;
+                    self.use_ability(p, slot, ability);
+                }
+            }
+            Cont::Mode { inst } => {
+                let Opt::Mode(m) = chosen[0] else {
+                    unreachable!()
+                };
+                let def = self.info(inst).def.clone().unwrap();
+                let steps = def.play.as_ref().unwrap().modes[m as usize].steps.clone();
+                let p = self.current;
+                self.push_effect(
+                    steps,
+                    Ctx {
+                        player: p,
+                        source: Some(self.idx(inst)),
+                        ..Default::default()
+                    },
+                    Done::Trainer(inst),
+                );
+            }
+            Cont::RetreatEnergy { to } => {
+                let p = self.current;
+                let pl = &mut self.players[p as usize];
+                let a = pl.active.as_mut().unwrap();
+                for o in chosen {
+                    let Opt::Card(e) = o else { unreachable!() };
+                    a.energy.retain(|&x| x != e);
+                    pl.discard.push(e);
+                }
+                self.finish_retreat(p, to);
+            }
+        }
+    }
+
+    fn act(&mut self, a: Action) {
+        let p = self.current;
+        match a {
+            Action::PlayBasic(c) => {
+                self.players[p as usize].hand.retain(|&x| x != c);
+                let slot = self.new_slot(c, self.turn);
+                let id = slot.id;
+                self.players[p as usize].bench.push(slot);
+                self.log.push(Event::PutInPlay {
+                    player: p,
+                    slot: id,
+                    card: self.idx(c),
+                });
+                self.queue_trigger(p, id, c, Trigger::OnPlayToBench);
+            }
+            Action::Evolve(c, slot) => self.evolve(p, c, slot),
+            Action::PlayTrainer(c) => self.play_trainer(p, c),
+            Action::AttachTool(c, slot) => {
+                self.players[p as usize].hand.retain(|&x| x != c);
+                self.players[p as usize].slot_mut(slot).unwrap().tool = Some(c);
+                self.log.push(Event::PlayedTrainer {
+                    player: p,
+                    card: self.idx(c),
+                });
+            }
+            Action::AttachEnergy(c, slot) => {
+                let pl = &mut self.players[p as usize];
+                pl.hand.retain(|&x| x != c);
+                pl.energy_attached = true;
+                pl.slot_mut(slot).unwrap().energy.push(c);
+                self.log.push(Event::AttachedEnergy {
+                    player: p,
+                    slot,
+                    card: self.idx(c),
+                    from_hand: true,
+                });
+                let trig = self
+                    .info(c)
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.energy.as_ref())
+                    .and_then(|e| e.on_attach_from_hand.clone());
+                if let Some(t) = trig {
+                    let ctx = Ctx {
+                        player: p,
+                        source: Some(self.idx(c)),
+                        attach_target: Some(slot),
+                        ..Default::default()
+                    };
+                    if t.requires.iter().all(|r| self.eval(&ctx, r)) {
+                        self.push_effect(t.steps, ctx, Done::Nothing);
+                    }
+                }
+            }
+            Action::UseAbility(slot, n) => self.use_ability(p, slot, n),
+            Action::Retreat(to) => {
+                self.players[p as usize].retreated = true;
+                let a = self.players[p as usize].active.as_ref().unwrap();
+                let cost = self.info(a.top()).retreat as usize;
+                if cost == 0 {
+                    return self.finish_retreat(p, to);
+                }
+                if a.energy.len() == cost {
+                    let pl = &mut self.players[p as usize];
+                    let e: Vec<Inst> = pl.active.as_mut().unwrap().energy.drain(..).collect();
+                    pl.discard.extend(e);
+                    return self.finish_retreat(p, to);
+                }
+                let options = a.energy.iter().map(|&e| Opt::Card(e)).collect();
+                self.ask(
+                    Decision {
+                        actor: p,
+                        prompt: Prompt::RetreatEnergy,
+                        options,
+                        min: cost,
+                        max: cost,
+                        constraint: Constraint::None,
+                        source: None,
+                    },
+                    Cont::RetreatEnergy { to },
+                );
+            }
+            Action::Attack(n) => {
+                let a = self.players[p as usize].active.as_ref().unwrap();
+                let (slot, top) = (a.id, a.top());
+                let info = self.info(top);
+                let atk = &info.attacks[n as usize];
+                let steps = info
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.attacks.iter().find(|x| x.name == atk.name))
+                    .map(|x| x.steps.clone())
+                    .unwrap_or_else(|| Arc::from(Vec::new()));
+                let ctx = Ctx {
+                    player: p,
+                    this: Some(slot),
+                    source: Some(self.idx(top)),
+                    is_attack: true,
+                    damage: atk.base,
+                    ..Default::default()
+                };
+                self.push_effect(steps, ctx, Done::Attack { slot, attack: n });
+            }
+            Action::EndTurn => self.end_turn(),
+        }
+    }
+
+    fn finish_retreat(&mut self, p: u8, to: SlotId) {
+        self.swap_active(p, to);
+    }
+
+    /// Switch the Active Pokémon with Benched Pokémon `to`.
+    fn swap_active(&mut self, p: u8, to: SlotId) {
+        let pl = &mut self.players[p as usize];
+        let i = pl
+            .bench
+            .iter()
+            .position(|s| s.id == to)
+            .expect("bench slot");
+        let new = std::mem::replace(&mut pl.bench[i], pl.active.take().unwrap());
+        pl.active = Some(new);
+        self.log.push(Event::BecameActive {
+            player: p,
+            slot: to,
+            turn: self.turn,
+        });
+    }
+
+    fn promote(&mut self, p: u8, id: SlotId) {
+        let pl = &mut self.players[p as usize];
+        let i = pl
+            .bench
+            .iter()
+            .position(|s| s.id == id)
+            .expect("bench slot");
+        pl.active = Some(pl.bench.remove(i));
+        self.log.push(Event::BecameActive {
+            player: p,
+            slot: id,
+            turn: self.turn,
+        });
+    }
+
+    fn evolve(&mut self, p: u8, c: Inst, slot: SlotId) {
+        let turn = self.turn;
+        let pl = &mut self.players[p as usize];
+        pl.hand.retain(|&x| x != c);
+        let s = pl.slot_mut(slot).unwrap();
+        s.stack.push(c);
+        s.evolved_turn = turn;
+        self.log.push(Event::Evolved {
+            player: p,
+            slot,
+            card: self.idx(c),
+        });
+        self.queue_trigger(p, slot, c, Trigger::OnEvolveFromHand);
+    }
+
+    fn queue_trigger(&mut self, p: u8, slot: SlotId, c: Inst, t: Trigger) {
+        if let Some(n) = self.cat.triggered(self.idx(c), t) {
+            self.queued.push(Queued {
+                player: p,
+                slot,
+                ability: n as u8,
+            });
+        }
+    }
+
+    fn offer_trigger(&mut self, q: Queued) {
+        let pl = &self.players[q.player as usize];
+        let Some(s) = pl.slot(q.slot) else { return };
+        let top = self.idx(s.top());
+        let a = self.cat.ability(top, q.ability as usize).unwrap();
+        let used = a.once_per_turn
+            && s.abilities_turn == self.turn
+            && s.abilities_used & (1 << q.ability) != 0;
+        let blocked = a
+            .limit_group
+            .as_ref()
+            .is_some_and(|g| pl.groups_used.contains(g));
+        let ctx = Ctx {
+            player: q.player,
+            this: Some(q.slot),
+            source: Some(top),
+            ..Default::default()
+        };
+        if used
+            || blocked
+            || !a.requires.iter().all(|r| self.eval(&ctx, r))
+            || !self.cost_payable(&ctx, &a.cost)
+        {
+            return;
+        }
+        self.ask(
+            Decision {
+                actor: q.player,
+                prompt: Prompt::UseTriggered,
+                options: vec![Opt::Yes, Opt::No],
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: Some(top),
+            },
+            Cont::Triggered {
+                slot: q.slot,
+                ability: q.ability,
+            },
+        );
+    }
+
+    fn use_ability(&mut self, p: u8, slot: SlotId, n: u8) {
+        let turn = self.turn;
+        let top = {
+            let s = self.players[p as usize].slot_mut(slot).unwrap();
+            if s.abilities_turn != turn {
+                s.abilities_turn = turn;
+                s.abilities_used = 0;
+            }
+            s.abilities_used |= 1 << n;
+            s.top()
+        };
+        let a = self.cat.ability(self.idx(top), n as usize).unwrap().clone();
+        if let Some(g) = &a.limit_group {
+            self.players[p as usize].groups_used.push(g.clone());
+        }
+        self.log.push(Event::UsedAbility {
+            player: p,
+            slot,
+            ability: n,
+        });
+        let ctx = Ctx {
+            player: p,
+            this: Some(slot),
+            source: Some(self.idx(top)),
+            ..Default::default()
+        };
+        let c = self.ctxs.len();
+        self.ctxs.push(ctx);
+        self.frames.push(Frame {
+            steps: a.steps.clone(),
+            pc: 0,
+            ctx: c,
+            root: true,
+            done: Done::Nothing,
+        });
+        if !a.cost.is_empty() {
+            self.frames.push(Frame {
+                steps: a.cost.clone(),
+                pc: 0,
+                ctx: c,
+                root: false,
+                done: Done::Nothing,
+            });
+        }
+    }
+
+    fn play_trainer(&mut self, p: u8, c: Inst) {
+        let pl = &mut self.players[p as usize];
+        pl.hand.retain(|&x| x != c);
+        pl.limbo.push(c);
+        let kind = self.info(c).kind;
+        if kind == Kind::Trainer(TrainerKind::Supporter) {
+            self.players[p as usize].supporter_played = true;
+        }
+        if kind == Kind::Trainer(TrainerKind::Stadium) {
+            self.players[p as usize].stadium_played = true;
+        }
+        self.log.push(Event::PlayedTrainer {
+            player: p,
+            card: self.idx(c),
+        });
+        let play = self.info(c).def.as_ref().unwrap().play.clone().unwrap();
+        let ctx = Ctx {
+            player: p,
+            source: Some(self.idx(c)),
+            ..Default::default()
+        };
+        if !play.modes.is_empty() {
+            let options = play
+                .modes
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| {
+                    m.requires.iter().all(|r| self.eval(&ctx, r))
+                        && self.first_step_possible(p, &m.steps)
+                })
+                .map(|(i, _)| Opt::Mode(i as u8))
+                .collect();
+            return self.ask(
+                Decision {
+                    actor: p,
+                    prompt: Prompt::Mode,
+                    options,
+                    min: 1,
+                    max: 1,
+                    constraint: Constraint::None,
+                    source: Some(self.idx(c)),
+                },
+                Cont::Mode { inst: c },
+            );
+        }
+        let cid = self.ctxs.len();
+        self.ctxs.push(ctx);
+        self.frames.push(Frame {
+            steps: play.steps.clone(),
+            pc: 0,
+            ctx: cid,
+            root: true,
+            done: Done::Trainer(c),
+        });
+        if !play.cost.is_empty() {
+            self.frames.push(Frame {
+                steps: play.cost.clone(),
+                pc: 0,
+                ctx: cid,
+                root: false,
+                done: Done::Nothing,
+            });
+        }
+    }
+
+    fn push_effect(&mut self, steps: Steps, ctx: Ctx, done: Done) {
+        let c = self.ctxs.len();
+        self.ctxs.push(ctx);
+        self.frames.push(Frame {
+            steps,
+            pc: 0,
+            ctx: c,
+            root: true,
+            done,
+        });
+    }
+
+    fn new_slot(&mut self, c: Inst, turn: u16) -> Slot {
+        let id = self.next_slot;
+        self.next_slot += 1;
+        Slot {
+            id,
+            stack: vec![c],
+            energy: vec![],
+            tool: None,
+            damage: 0,
+            entered_turn: turn,
+            evolved_turn: 0,
+            abilities_used: 0,
+            abilities_turn: 0,
+        }
+    }
+
+    fn draw(&mut self, p: u8, n: usize) -> usize {
+        let pl = &mut self.players[p as usize];
+        let k = n.min(pl.deck.len());
+        for _ in 0..k {
+            let c = pl.deck.pop().unwrap();
+            pl.hand.push(c);
+        }
+        if k > 0 {
+            self.log.push(Event::Drew {
+                player: p,
+                n: k as u8,
+            });
+        }
+        k
+    }
+
+    fn shuffle(&mut self, p: u8) {
+        let mut rng = self.rng.clone();
+        self.players[p as usize].deck.shuffle(&mut rng);
+        self.rng = rng;
+    }
+
+    // ─────────────────────── the interpreter ───────────────────────
+
+    fn run_frames(&mut self) {
+        while self.pending.is_none() && self.outcome.is_none() {
+            let Some(f) = self.frames.last() else { return };
+            if f.pc >= f.steps.len() {
+                let f = self.frames.pop().unwrap();
+                if f.root {
+                    let ctx = self.ctxs.pop().unwrap();
+                    self.finish(f.done, ctx);
+                }
+                continue;
+            }
+            let (steps, pc, ctx) = (f.steps.clone(), f.pc, f.ctx);
+            let flow = self.begin(&steps[pc], ctx);
+            self.apply_flow(flow);
+        }
+    }
+
+    fn apply_flow(&mut self, flow: Flow) {
+        match flow {
+            Flow::Next => self.frames.last_mut().unwrap().pc += 1,
+            Flow::Ask(d, st) => self.ask(d, Cont::Step(st)),
+            Flow::Push(steps) => {
+                let f = self.frames.last_mut().unwrap();
+                f.pc += 1;
+                let ctx = f.ctx;
+                self.frames.push(Frame {
+                    steps,
+                    pc: 0,
+                    ctx,
+                    root: false,
+                    done: Done::Nothing,
+                });
+            }
+            Flow::Fail(e) => self.outcome = Some(Outcome::Unsupported(e)),
+        }
+    }
+
+    fn finish(&mut self, done: Done, ctx: Ctx) {
+        let p = ctx.player as usize;
+        // Anything still held goes to the discard pile.
+        for c in ctx.selection {
+            self.players[p].limbo.retain(|&x| x != c);
+            self.players[p].discard.push(c);
+        }
+        match done {
+            Done::Nothing => {}
+            Done::Trainer(c) => {
+                let pl = &mut self.players[p];
+                pl.limbo.retain(|&x| x != c);
+                if self.info(c).kind == Kind::Trainer(TrainerKind::Stadium) {
+                    if let Some(old) = self.stadium.replace(c) {
+                        let owner = self.cards[old as usize].1 as usize;
+                        self.players[owner].discard.push(old);
+                    }
+                } else {
+                    self.players[p].discard.push(c);
+                }
+            }
+            Done::Attack { slot, attack } => {
+                self.log.push(Event::Attacked {
+                    player: ctx.player,
+                    slot,
+                    attack,
+                    damage: ctx.damage,
+                    turn: self.turn,
+                });
+                self.end_turn();
+            }
+        }
+    }
+
+    fn who(&self, c: usize, w: Who) -> Vec<u8> {
+        let p = self.ctxs[c].player;
+        match w {
+            Who::You => vec![p],
+            Who::Opponent => vec![1 - p],
+            Who::Each => vec![p, 1 - p],
+        }
+    }
+
+    fn zone(&self, p: u8, z: Zone) -> &Vec<Inst> {
+        let pl = &self.players[p as usize];
+        match z {
+            Zone::Deck => &pl.deck,
+            Zone::Hand => &pl.hand,
+            Zone::Discard => &pl.discard,
+        }
+    }
+
+    fn matching(&self, cards: &[Inst], f: &Filter) -> Vec<Inst> {
+        let mut v: Vec<Inst> = cards
+            .iter()
+            .copied()
+            .filter(|&c| self.cat.matches(self.idx(c), f))
+            .collect();
+        // Present choices in a stable order that doesn't reveal deck order.
+        v.sort_unstable_by_key(|&c| (self.idx(c), c));
+        v
+    }
+
+    fn card_decision(
+        &self,
+        c: usize,
+        prompt: Prompt,
+        cards: &[Inst],
+        min: usize,
+        max: usize,
+    ) -> Decision {
+        let ctx = &self.ctxs[c];
+        Decision {
+            actor: ctx.player,
+            prompt,
+            options: cards.iter().map(|&x| Opt::Card(x)).collect(),
+            min,
+            max,
+            constraint: Constraint::None,
+            source: ctx.source,
+        }
+    }
+
+    /// Remove `cards` from wherever they are in player `p`'s zones.
+    fn take(&mut self, p: u8, cards: &[Inst]) {
+        let pl = &mut self.players[p as usize];
+        for v in [&mut pl.deck, &mut pl.hand, &mut pl.discard, &mut pl.limbo] {
+            v.retain(|x| !cards.contains(x));
+        }
+    }
+
+    fn put(&mut self, c: usize, cards: &[Inst], to: Dest) {
+        let p = self.ctxs[c].player;
+        self.take(p, cards);
+        match to {
+            Dest::Hand => self.players[p as usize].hand.extend_from_slice(cards),
+            Dest::Discard => self.players[p as usize].discard.extend_from_slice(cards),
+            Dest::DeckBottom => {
+                for &x in cards {
+                    self.players[p as usize].deck.insert(0, x);
+                }
+            }
+            Dest::Bench => {
+                for &x in cards {
+                    let slot = self.new_slot(x, self.turn);
+                    let id = slot.id;
+                    self.players[p as usize].bench.push(slot);
+                    self.log.push(Event::PutInPlay {
+                        player: p,
+                        slot: id,
+                        card: self.idx(x),
+                    });
+                }
+            }
+            Dest::Selection => {
+                self.players[p as usize].limbo.extend_from_slice(cards);
+                self.ctxs[c].selection.extend_from_slice(cards);
+            }
+        }
+        self.ctxs[c].last_moved = cards.len();
+    }
+
+    fn bench_space(&self, p: u8) -> usize {
+        5 - self.players[p as usize].bench.len()
+    }
+
+    fn amount(&self, c: usize, a: &Amount) -> usize {
+        match a {
+            Amount::Fixed(n) => *n as usize,
+            Amount::Cond {
+                cond,
+                then,
+                otherwise,
+            } => {
+                if self.eval(&self.ctxs[c], cond) {
+                    *then as usize
+                } else {
+                    *otherwise as usize
+                }
+            }
+        }
+    }
+
+    fn eval(&self, ctx: &Ctx, cond: &Cond) -> bool {
+        let p = ctx.player as usize;
+        match cond {
+            Cond::PrizesRemaining { who, eq, at_most } => {
+                let q = if *who == Who::Opponent { 1 - p } else { p };
+                let n = self.players[q].prizes.len() as u8;
+                eq.is_none_or(|e| n == e) && at_most.is_none_or(|m| n <= m)
+            }
+            Cond::YourFirstTurn => self.players[p].turns_taken == 1,
+            Cond::ThisMovedToActiveThisTurn => ctx.this.is_some_and(|id| {
+                self.log[self.turn_log_start..]
+                    .iter()
+                    .any(|e| matches!(e, Event::BecameActive { slot, .. } if *slot == id))
+            }),
+            Cond::ThisIsActive => {
+                ctx.this.is_some() && self.players[p].active.as_ref().map(|a| a.id) == ctx.this
+            }
+            Cond::PreviousStepMovedAny => ctx.last_moved > 0,
+            Cond::AttachTargetIs { filter } => ctx
+                .attach_target
+                .and_then(|id| self.players[p].slot(id))
+                .is_some_and(|s| self.cat.matches(self.idx(s.top()), filter)),
+            Cond::ActiveHasAbility { name } => self.players[p]
+                .active
+                .as_ref()
+                .is_some_and(|a| self.info(a.top()).abilities.iter().any(|n| n == name)),
+            Cond::DeckNotEmpty => !self.players[p].deck.is_empty(),
+            Cond::Has {
+                zone,
+                filter,
+                at_least,
+            } => {
+                self.zone(p as u8, *zone)
+                    .iter()
+                    .filter(|&&c| self.cat.matches(self.idx(c), filter))
+                    .count()
+                    >= *at_least as usize
+            }
+            Cond::StadiumInPlay => self.stadium.is_some(),
+            Cond::Not(c) => !self.eval(ctx, c),
+        }
+    }
+
+    fn evolve_from_hand_options(&self, p: u8, skip_stage_1: bool) -> Vec<Opt> {
+        let pl = &self.players[p as usize];
+        let mut out = Vec::new();
+        for &c in &pl.hand {
+            let info = self.info(c);
+            if info.stage()
+                != Some(if skip_stage_1 {
+                    Stage::Stage2
+                } else {
+                    Stage::Stage1
+                })
+            {
+                continue;
+            }
+            for s in pl.slots() {
+                let base = &self.info(s.top()).name;
+                let ok = if skip_stage_1 {
+                    self.info(s.top()).is_basic_pokemon()
+                        && info
+                            .evolves_from
+                            .as_ref()
+                            .and_then(|s1| self.cat.evolves_from.get(s1))
+                            == Some(base)
+                } else {
+                    info.evolves_from.as_ref() == Some(base)
+                };
+                if ok && s.entered_turn < self.turn && s.evolved_turn != self.turn {
+                    out.push(Opt::Action(Action::Evolve(c, s.id)));
+                }
+            }
+        }
+        out
+    }
+
+    fn slot_options(&self, p: u8, t: Target, this: Option<SlotId>) -> Vec<SlotId> {
+        let pl = &self.players[p as usize];
+        match t {
+            Target::This => this.into_iter().collect(),
+            Target::YourPokemon => pl.slots().map(|s| s.id).collect(),
+            Target::YourBenched => pl.bench.iter().map(|s| s.id).collect(),
+            Target::YourActive => pl.active.iter().map(|s| s.id).collect(),
+        }
+    }
+
+    fn attach(&mut self, c: usize, cards: &[Inst], slot: SlotId) {
+        let p = self.ctxs[c].player;
+        self.take(p, cards);
+        self.ctxs[c].selection.retain(|x| !cards.contains(x));
+        for &e in cards {
+            self.players[p as usize]
+                .slot_mut(slot)
+                .unwrap()
+                .energy
+                .push(e);
+            self.log.push(Event::AttachedEnergy {
+                player: p,
+                slot,
+                card: self.idx(e),
+                from_hand: false,
+            });
+        }
+        self.ctxs[c].last_moved = cards.len();
+    }
+
+    fn ask_slot(&self, c: usize, prompt: Prompt, slots: &[SlotId], st: StepState) -> Flow {
+        let ctx = &self.ctxs[c];
+        Flow::Ask(
+            Decision {
+                actor: ctx.player,
+                prompt,
+                options: slots.iter().map(|&s| Opt::Slot(s)).collect(),
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: ctx.source,
+            },
+            st,
+        )
+    }
+
+    /// Start a step. Returns `Next` when it completed without a choice.
+    fn begin(&mut self, step: &Step, c: usize) -> Flow {
+        let ctx = self.ctxs[c].clone();
+        let p = ctx.player;
+        match step {
+            Step::Draw { n, who } => {
+                let n = self.amount(c, n);
+                let mut moved = 0;
+                for q in self.who(c, *who) {
+                    moved += self.draw(q, n);
+                }
+                self.ctxs[c].last_moved = moved;
+                Flow::Next
+            }
+            Step::DrawUntil { hand } => {
+                let n = (*hand as usize).saturating_sub(self.players[p as usize].hand.len());
+                self.ctxs[c].last_moved = self.draw(p, n);
+                Flow::Next
+            }
+            Step::ShuffleHandIntoDeck { who } => {
+                for q in self.who(c, *who) {
+                    let pl = &mut self.players[q as usize];
+                    let h: Vec<Inst> = pl.hand.drain(..).collect();
+                    pl.deck.extend(h);
+                    self.shuffle(q);
+                }
+                Flow::Next
+            }
+            Step::ShuffleDeck => {
+                self.shuffle(p);
+                Flow::Next
+            }
+            Step::Search {
+                from,
+                filter,
+                max,
+                up_to,
+                to,
+                distinct,
+                ..
+            } => {
+                let cands = self.matching(self.zone(p, *from), filter);
+                let mut maxx = max.limit().min(cands.len());
+                if *to == Dest::Bench {
+                    maxx = maxx.min(self.bench_space(p));
+                }
+                let min = choice_min(
+                    ctx.is_attack,
+                    *up_to,
+                    *from == Zone::Deck,
+                    filter.is_any(),
+                    max.limit(),
+                    cands.len(),
+                )
+                .min(maxx);
+                if maxx == 0 {
+                    self.ctxs[c].last_moved = 0;
+                    return Flow::Next;
+                }
+                if min == cands.len() && distinct.is_none() {
+                    self.put(c, &cands, *to);
+                    return Flow::Next;
+                }
+                let mut d = self.card_decision(c, Prompt::Search, &cands, min, maxx);
+                if *distinct == Some(Distinct::EnergyType) {
+                    d.constraint = Constraint::DistinctEnergyType;
+                }
+                Flow::Ask(d, StepState::default())
+            }
+            Step::SearchEach { .. } => self.search_each(step, c, StepState::default()),
+            Step::LookTop { n, pick, .. } => {
+                let pl = &mut self.players[p as usize];
+                let k = (*n as usize).min(pl.deck.len());
+                let looked: Vec<Inst> = pl.deck.split_off(pl.deck.len() - k);
+                pl.limbo.extend_from_slice(&looked);
+                let cands = self.matching(&looked, &pick.filter);
+                let maxx = pick.max.limit().min(cands.len());
+                let min = choice_min(
+                    ctx.is_attack,
+                    pick.up_to,
+                    !pick.filter.is_any(),
+                    pick.filter.is_any(),
+                    pick.max.limit(),
+                    cands.len(),
+                )
+                .min(maxx);
+                let st = StepState {
+                    cards: looked,
+                    ..Default::default()
+                };
+                if maxx == 0 || (min == cands.len() && min == maxx) {
+                    return self.resume(
+                        step,
+                        c,
+                        st,
+                        cands.into_iter().take(maxx).map(Opt::Card).collect(),
+                    );
+                }
+                Flow::Ask(self.card_decision(c, Prompt::Pick, &cands, min, maxx), st)
+            }
+            Step::Discard {
+                from,
+                filter,
+                max,
+                up_to,
+                any_number,
+            } => {
+                let cands = self.matching(self.zone(p, *from), filter);
+                let maxx = max.limit().min(cands.len());
+                let min = if *any_number {
+                    0
+                } else {
+                    choice_min(
+                        ctx.is_attack,
+                        *up_to,
+                        false,
+                        filter.is_any(),
+                        max.limit(),
+                        cands.len(),
+                    )
+                }
+                .min(maxx);
+                if maxx == 0 {
+                    self.ctxs[c].last_moved = 0;
+                    return Flow::Next;
+                }
+                if min == cands.len() {
+                    self.put(c, &cands, Dest::Discard);
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    self.card_decision(c, Prompt::Discard, &cands, min, maxx),
+                    StepState::default(),
+                )
+            }
+            Step::MoveSelection { count, to } => {
+                let sel = ctx.selection.clone();
+                let k = (*count as usize).min(sel.len());
+                if k == sel.len() {
+                    self.put(c, &sel, *to);
+                    self.ctxs[c].selection.clear();
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    self.card_decision(c, Prompt::MoveSelection, &sel, k, k),
+                    StepState::default(),
+                )
+            }
+            Step::AttachSelection { to } => {
+                if ctx.selection.is_empty() {
+                    return Flow::Next;
+                }
+                let slots = self.slot_options(p, *to, ctx.this);
+                match slots.len() {
+                    0 => Flow::Next,
+                    1 => {
+                        self.attach(c, &ctx.selection, slots[0]);
+                        Flow::Next
+                    }
+                    _ => self.ask_slot(c, Prompt::AttachTarget, &slots, StepState::default()),
+                }
+            }
+            Step::Attach {
+                from,
+                filter,
+                max,
+                up_to,
+                to,
+            } => {
+                let cands = self.matching(self.zone(p, *from), filter);
+                let maxx = max.limit().min(cands.len());
+                let min = choice_min(
+                    ctx.is_attack,
+                    *up_to,
+                    *from == Zone::Deck,
+                    filter.is_any(),
+                    max.limit(),
+                    cands.len(),
+                )
+                .min(maxx);
+                if maxx == 0 || self.slot_options(p, *to, ctx.this).is_empty() {
+                    self.ctxs[c].last_moved = 0;
+                    return Flow::Next;
+                }
+                if min == cands.len() {
+                    return self.resume(
+                        step,
+                        c,
+                        StepState::default(),
+                        cands.into_iter().map(Opt::Card).collect(),
+                    );
+                }
+                Flow::Ask(
+                    self.card_decision(c, Prompt::AttachCards, &cands, min, maxx),
+                    StepState::default(),
+                )
+            }
+            Step::Switch { who } => {
+                if *who != Who::You {
+                    // No opponent board in goldfish games; two-player switching is Phase 2.
+                    return if self.opts.goldfish {
+                        Flow::Next
+                    } else {
+                        Flow::Fail("switch: opponent".into())
+                    };
+                }
+                let slots: Vec<SlotId> = self.players[p as usize]
+                    .bench
+                    .iter()
+                    .map(|s| s.id)
+                    .collect();
+                match slots.len() {
+                    0 => Flow::Next,
+                    1 => {
+                        self.swap_active(p, slots[0]);
+                        Flow::Next
+                    }
+                    _ => self.ask_slot(c, Prompt::SwitchTarget, &slots, StepState::default()),
+                }
+            }
+            Step::EvolveFromHand { skip_stage_1 } => {
+                let options = self.evolve_from_hand_options(p, *skip_stage_1);
+                if options.is_empty() {
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    Decision {
+                        actor: p,
+                        prompt: Prompt::EvolveTarget,
+                        options,
+                        min: 1,
+                        max: 1,
+                        constraint: Constraint::None,
+                        source: ctx.source,
+                    },
+                    StepState::default(),
+                )
+            }
+            Step::ShuffleSelfIntoDeck => {
+                let Some(id) = ctx.this else {
+                    return Flow::Fail("shuffle_self_into_deck without a Pokémon".into());
+                };
+                let pl = &mut self.players[p as usize];
+                let slot = if pl.active.as_ref().is_some_and(|a| a.id == id) {
+                    pl.active.take().unwrap()
+                } else {
+                    let i = pl.bench.iter().position(|s| s.id == id).unwrap();
+                    pl.bench.remove(i)
+                };
+                pl.deck.extend(slot.cards());
+                self.log.push(Event::LeftPlay {
+                    player: p,
+                    slot: id,
+                });
+                self.shuffle(p);
+                Flow::Next
+            }
+            Step::AddDamage { amount, cond } => {
+                if cond.as_ref().is_none_or(|k| self.eval(&ctx, k)) {
+                    self.ctxs[c].damage += amount;
+                }
+                Flow::Next
+            }
+            Step::SetDamage { amount, cond } => {
+                if cond.as_ref().is_none_or(|k| self.eval(&ctx, k)) {
+                    self.ctxs[c].damage = *amount;
+                }
+                Flow::Next
+            }
+            Step::Todo { note } => Flow::Fail(format!("not implemented: {note}")),
+            Step::If {
+                cond,
+                then,
+                otherwise,
+            } => Flow::Push(if self.eval(&ctx, cond) {
+                then.clone()
+            } else {
+                otherwise.clone()
+            }),
+            Step::Escape { id } => Flow::Fail(format!("escape hatch {id} is not implemented")),
+        }
+    }
+
+    fn search_each(&mut self, step: &Step, c: usize, mut st: StepState) -> Flow {
+        let Step::SearchEach {
+            from, slots, to, ..
+        } = step
+        else {
+            unreachable!()
+        };
+        let p = self.ctxs[c].player;
+        while (st.stage as usize) < slots.len() {
+            let f = &slots[st.stage as usize];
+            let rest: Vec<Inst> = self
+                .zone(p, *from)
+                .iter()
+                .copied()
+                .filter(|x| !st.picked.contains(x))
+                .collect();
+            let cands = self.matching(&rest, f);
+            if !cands.is_empty() {
+                let min = choice_min(
+                    self.ctxs[c].is_attack,
+                    false,
+                    *from == Zone::Deck,
+                    f.is_any(),
+                    1,
+                    cands.len(),
+                );
+                return Flow::Ask(self.card_decision(c, Prompt::Search, &cands, min, 1), st);
+            }
+            st.stage += 1;
+        }
+        let picked = std::mem::take(&mut st.picked);
+        self.put(c, &picked, *to);
+        Flow::Next
+    }
+
+    /// Finish a step with the player's choice.
+    fn resume(&mut self, step: &Step, c: usize, mut st: StepState, chosen: Vec<Opt>) -> Flow {
+        let cards: Vec<Inst> = chosen
+            .iter()
+            .filter_map(|o| if let Opt::Card(x) = o { Some(*x) } else { None })
+            .collect();
+        let p = self.ctxs[c].player;
+        match step {
+            Step::Search { to, .. } => {
+                self.put(c, &cards, *to);
+                Flow::Next
+            }
+            Step::Discard { .. } => {
+                self.put(c, &cards, Dest::Discard);
+                Flow::Next
+            }
+            Step::SearchEach { .. } => {
+                st.picked.extend(cards);
+                st.stage += 1;
+                self.search_each(step, c, st)
+            }
+            Step::LookTop { pick, rest, .. } => {
+                let others: Vec<Inst> = st
+                    .cards
+                    .iter()
+                    .copied()
+                    .filter(|x| !cards.contains(x))
+                    .collect();
+                self.put(c, &cards, pick.to);
+                let moved = cards.len();
+                self.take(p, &others);
+                match rest {
+                    Rest::ShuffleIntoDeck => {
+                        self.players[p as usize].deck.extend_from_slice(&others);
+                        self.shuffle(p);
+                    }
+                    Rest::DeckBottom => {
+                        for &x in &others {
+                            self.players[p as usize].deck.insert(0, x);
+                        }
+                    }
+                    Rest::Discard => self.players[p as usize].discard.extend_from_slice(&others),
+                }
+                self.ctxs[c].last_moved = moved;
+                Flow::Next
+            }
+            Step::MoveSelection { to, .. } => {
+                self.put(c, &cards, *to);
+                self.ctxs[c].selection.retain(|x| !cards.contains(x));
+                Flow::Next
+            }
+            Step::AttachSelection { .. } => {
+                let Opt::Slot(slot) = chosen[0] else {
+                    unreachable!()
+                };
+                let sel = self.ctxs[c].selection.clone();
+                self.attach(c, &sel, slot);
+                Flow::Next
+            }
+            Step::Attach { to, .. } => {
+                if st.stage == 0 {
+                    let slots = self.slot_options(p, *to, self.ctxs[c].this);
+                    if slots.len() == 1 || cards.is_empty() {
+                        if let Some(&s) = slots.first() {
+                            self.attach(c, &cards, s);
+                        }
+                        return Flow::Next;
+                    }
+                    let st = StepState {
+                        stage: 1,
+                        picked: cards,
+                        ..Default::default()
+                    };
+                    return self.ask_slot(c, Prompt::AttachTarget, &slots, st);
+                }
+                let Opt::Slot(slot) = chosen[0] else {
+                    unreachable!()
+                };
+                self.attach(c, &st.picked, slot);
+                Flow::Next
+            }
+            Step::Switch { .. } => {
+                let Opt::Slot(slot) = chosen[0] else {
+                    unreachable!()
+                };
+                self.swap_active(p, slot);
+                Flow::Next
+            }
+            Step::EvolveFromHand { .. } => {
+                let Opt::Action(Action::Evolve(card, slot)) = chosen[0] else {
+                    unreachable!()
+                };
+                self.evolve(p, card, slot);
+                Flow::Next
+            }
+            _ => Flow::Fail(format!("step {step:?} took no choice")),
+        }
+    }
+}
+
+fn provides_type(p: Provides) -> EnergyType {
+    match p {
+        Provides::Colorless => EnergyType::Colorless,
+        Provides::Grass => EnergyType::Grass,
+        Provides::Fire => EnergyType::Fire,
+        Provides::Water => EnergyType::Water,
+        Provides::Lightning => EnergyType::Lightning,
+        Provides::Psychic => EnergyType::Psychic,
+        Provides::Fighting => EnergyType::Fighting,
+        Provides::Darkness => EnergyType::Darkness,
+        Provides::Metal => EnergyType::Metal,
+        Provides::Dragon => EnergyType::Dragon,
+        Provides::AnyType => EnergyType::Colorless,
+    }
+}
+
+/// Whether attached Energy pays an attack cost. Each card provides one Energy.
+pub fn can_pay(cost: &[EnergyType], provided: &[Prov]) -> bool {
+    if provided.len() < cost.len() {
+        return false;
+    }
+    let mut pool = provided.to_vec();
+    // Typed costs first, from exact matches, then from any-type Energy.
+    for t in cost.iter().filter(|t| **t != EnergyType::Colorless) {
+        if let Some(i) = pool.iter().position(|p| *p == Prov::Type(*t)) {
+            pool.swap_remove(i);
+        } else if let Some(i) = pool.iter().position(|p| *p == Prov::Any) {
+            pool.swap_remove(i);
+        } else {
+            return false;
+        }
+    }
+    pool.len() >= cost.iter().filter(|t| **t == EnergyType::Colorless).count()
+}
+
+fn validate(d: &Decision, picks: &[usize], g: &Game) -> Result<(), String> {
+    if picks.len() < d.min || picks.len() > d.max {
+        return Err(format!(
+            "{:?}: chose {}, need {}..={}",
+            d.prompt,
+            picks.len(),
+            d.min,
+            d.max
+        ));
+    }
+    let mut s = picks.to_vec();
+    s.sort_unstable();
+    if s.windows(2).any(|w| w[0] == w[1]) || s.last().is_some_and(|&i| i >= d.options.len()) {
+        return Err(format!("{:?}: bad option indices {picks:?}", d.prompt));
+    }
+    if d.constraint == Constraint::DistinctEnergyType {
+        let mut types: Vec<_> = picks
+            .iter()
+            .filter_map(|&i| {
+                if let Opt::Card(c) = d.options[i] {
+                    g.info(c).energy_type
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let n = types.len();
+        types.sort_by_key(|t| *t as u8);
+        types.dedup();
+        if types.len() != n {
+            return Err("cards must be different types of Energy".into());
+        }
+    }
+    Ok(())
+}
+
+// ─────────────────────── observation (DESIGN.md §6) ───────────────────────
+
+/// What one player may see. Players get this, never the `Game`.
+pub struct Observation<'a> {
+    g: &'a Game,
+    pub me: u8,
+}
+
+impl<'a> Observation<'a> {
+    pub fn info(&self, c: Inst) -> &'a CardInfo {
+        self.g.info(c)
+    }
+    pub fn catalog(&self) -> &'a Catalog {
+        &self.g.cat
+    }
+    pub fn hand(&self) -> &'a [Inst] {
+        &self.g.players[self.me as usize].hand
+    }
+    pub fn deck_len(&self, p: u8) -> usize {
+        self.g.players[p as usize].deck.len()
+    }
+    pub fn discard(&self, p: u8) -> &'a [Inst] {
+        &self.g.players[p as usize].discard
+    }
+    pub fn active(&self, p: u8) -> Option<&'a Slot> {
+        self.g.players[p as usize].active.as_ref()
+    }
+    pub fn bench(&self, p: u8) -> &'a [Slot] {
+        &self.g.players[p as usize].bench
+    }
+    pub fn slot(&self, p: u8, id: SlotId) -> Option<&'a Slot> {
+        self.g.players[p as usize].slot(id)
+    }
+    pub fn prizes_left(&self, p: u8) -> usize {
+        self.g.players[p as usize].prizes.len()
+    }
+    pub fn turn(&self) -> u16 {
+        self.g.turn
+    }
+    pub fn turns_taken(&self) -> u16 {
+        self.g.players[self.me as usize].turns_taken
+    }
+    pub fn supporter_played(&self) -> bool {
+        self.g.players[self.me as usize].supporter_played
+    }
+    /// Your own decklist, which you know.
+    pub fn my_decklist(&self) -> &'a [CardIdx] {
+        &self.g.decklists[self.me as usize]
+    }
+    pub fn provided(&self, s: &Slot) -> Vec<Prov> {
+        self.g.provided(s)
+    }
+    /// What an Energy card would provide once attached.
+    pub fn provides(&self, c: Inst) -> Prov {
+        self.g.provides(c)
+    }
+    /// Best damage this Pokémon could do now (base plus conditional bonuses),
+    /// optionally as if it had just moved to the Active Spot.
+    pub fn best_damage(&self, s: &Slot, assume_moved_to_active: bool) -> u16 {
+        let info = self.g.info(s.top());
+        let prov = self.g.provided(s);
+        let mut best = 0;
+        for a in &info.attacks {
+            if !can_pay(&a.cost, &prov) {
+                continue;
+            }
+            let mut dmg = a.base;
+            if let Some(d) = info
+                .def
+                .as_ref()
+                .and_then(|d| d.attacks.iter().find(|x| x.name == a.name))
+            {
+                for st in d.steps.iter() {
+                    if let Step::AddDamage { amount, cond } = st {
+                        let ok = match cond {
+                            None => true,
+                            Some(Cond::ThisMovedToActiveThisTurn) => assume_moved_to_active,
+                            Some(k) => {
+                                let ctx = Ctx {
+                                    player: self.me,
+                                    this: Some(s.id),
+                                    is_attack: true,
+                                    ..Default::default()
+                                };
+                                self.g.eval(&ctx, k)
+                            }
+                        };
+                        if ok {
+                            dmg += amount;
+                        }
+                    }
+                }
+            }
+            best = best.max(dmg);
+        }
+        best
+    }
+}

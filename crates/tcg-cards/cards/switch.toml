@@ -1,0 +1,7 @@
+name = "Switch"
+text = '''
+Switch your Active Pokémon with 1 of your Benched Pokémon.'''
+status = "provisional"
+
+[play]
+steps = [{ switch = {} }]

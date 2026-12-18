@@ -1,0 +1,25 @@
+# Game engine (Phase 0 spike). See docs/engine/DESIGN.md.
+# A standalone workspace for now; whether Johto joins it is decision 3 in DESIGN.md §10.
+[workspace]
+resolver = "2"
+members = ["tcg-effects", "tcg-cards", "tcg-rules", "tcg-sim"]
+
+[workspace.package]
+edition = "2021"
+version = "0.0.1"
+publish = false
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = "1.0"
+toml = "0.8"
+rand = "0.9"
+rand_chacha = "0.9"
+rusqlite = { version = "0.38", features = ["bundled"] }
+tcg-effects = { path = "tcg-effects" }
+tcg-cards = { path = "tcg-cards" }
+tcg-rules = { path = "tcg-rules" }
+
+[profile.release]
+debug = "line-tables-only"

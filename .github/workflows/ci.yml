@@ -98,3 +98,18 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke run Docker image
         run: docker run --rm johto:ci --help
+
+  engine:
+    name: Engine (crates)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+      - run: cargo fmt --manifest-path crates/Cargo.toml --all --check
+      - run: cargo clippy --manifest-path crates/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path crates/Cargo.toml --release

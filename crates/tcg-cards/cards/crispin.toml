@@ -1,0 +1,12 @@
+name = "Crispin"
+text = '''
+Search your deck for up to 2 Basic Energy cards of different types, reveal them, and put 1 of them into your hand. Attach the other to 1 of your Pokémon. Then, shuffle your deck.'''
+status = "provisional"
+notes = ["Ruling needed: if only 1 Energy is found, this definition puts it into the hand."]
+[play]
+steps = [
+  { search = { filter = { basic_energy = true }, max = 2, up_to = true, to = "selection", reveal = true, distinct = "energy_type" } },
+  { move_selection = { count = 1, to = "hand" } },
+  { attach_selection = { to = "your_pokemon" } },
+  "shuffle_deck",
+]

@@ -1,0 +1,10 @@
+name = "Brock's Scouting"
+text = '''
+Search your deck for up to 2 Basic Pokémon or 1 Evolution Pokémon, reveal them, and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+notes = ["Modeled as a mode chosen before searching. In play the player picks while looking at the deck; the difference only matters for information, not outcomes."]
+[play]
+modes = [
+  { label = "Up to 2 Basic Pokémon", steps = [{ search = { filter = { stage = "basic" }, max = 2, up_to = true, to = "hand", reveal = true } }, "shuffle_deck"] },
+  { label = "1 Evolution Pokémon", steps = [{ search = { filter = { evolution = true }, max = 1, to = "hand", reveal = true } }, "shuffle_deck"] },
+]

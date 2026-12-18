@@ -1,0 +1,10 @@
+name = "Lillie's Determination"
+text = '''
+Shuffle your hand into your deck. Then, draw 6 cards. If you have exactly 6 Prize cards remaining, draw 8 cards instead.'''
+status = "provisional"
+
+[play]
+steps = [
+  { shuffle_hand_into_deck = {} },
+  { draw = { n = { if = { prizes_remaining = { eq = 6 } }, then = 8, else = 6 } } },
+]

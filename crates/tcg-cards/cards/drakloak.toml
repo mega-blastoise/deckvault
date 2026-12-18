@@ -1,0 +1,14 @@
+name = "Drakloak"
+text = '''
+Ability Recon Directive: Once during your turn, you may look at the top 2 cards of your deck and put 1 of them into your hand. Put the other card on the bottom of your deck.
+Attack Dragon Headbutt [Fire,Psychic] 70:'''
+status = "provisional"
+
+[[abilities]]
+name = "Recon Directive"
+trigger = "activated"
+once_per_turn = true
+requires = ["deck_not_empty"]
+steps = [
+  { look_top = { n = 2, pick = { max = 1, to = "hand" }, rest = "deck_bottom" } },
+]

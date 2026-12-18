@@ -1,0 +1,10 @@
+name = "Precious Trolley"
+text = '''
+Search your deck for any number of Basic Pokémon and put them onto your Bench. Then, shuffle your deck.'''
+status = "provisional"
+
+[play]
+steps = [
+  { search = { filter = { stage = "basic" }, max = "any", to = "bench" } },
+  "shuffle_deck",
+]

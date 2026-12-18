@@ -1,0 +1,483 @@
+//! Simulation runners (DESIGN.md §4.5–4.6): players, goldfish setup
+//! simulation, and coverage.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use tcg_effects::{Stage, TrainerKind, Trigger};
+use tcg_rules::catalog::Kind;
+use tcg_rules::{
+    can_pay, Action, CardIdx, Catalog, Constraint, Coverage, Decision, Event, Game, Inst,
+    Observation, Opt, Options, Outcome, Prompt, Slot,
+};
+
+/// Anything that answers decisions from an observation (DESIGN.md §4.5).
+pub trait Player {
+    fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize>;
+}
+
+// ───────────────────────────── random player ─────────────────────────────
+
+/// Uniformly random legal answers. Used for fuzzing (DESIGN.md §5).
+pub struct RandomPlayer {
+    state: u64,
+}
+
+impl RandomPlayer {
+    pub fn new(seed: u64) -> Self {
+        RandomPlayer {
+            state: seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407)
+                | 1,
+        }
+    }
+    fn next(&mut self, n: usize) -> usize {
+        // xorshift64*; good enough for picking options.
+        self.state ^= self.state >> 12;
+        self.state ^= self.state << 25;
+        self.state ^= self.state >> 27;
+        (self.state.wrapping_mul(2685821657736338717) >> 33) as usize % n.max(1)
+    }
+}
+
+impl Player for RandomPlayer {
+    fn decide(&mut self, _obs: &Observation, d: &Decision) -> Vec<usize> {
+        let k = d.min + self.next(d.max - d.min + 1);
+        let mut idx: Vec<usize> = (0..d.options.len()).collect();
+        for i in 0..k {
+            let j = i + self.next(idx.len() - i);
+            idx.swap(i, j);
+        }
+        idx.truncate(k);
+        idx
+    }
+}
+
+// ───────────────────────────── goldfish player ─────────────────────────────
+
+/// A heuristic player for your own turns with no opponent (tier 0 in
+/// DESIGN.md §4.5). It develops the board toward the deck's evolution lines,
+/// powers up the Pokémon with the strongest attack, and attacks.
+#[derive(Default)]
+pub struct Goldfish;
+
+impl Goldfish {
+    fn names_in_play<'a>(obs: &Observation<'a>) -> Vec<&'a str> {
+        obs.active(obs.me)
+            .into_iter()
+            .chain(obs.bench(obs.me))
+            .map(|s| obs.info(s.top()).name.as_str())
+            .collect()
+    }
+
+    /// How much the player wants a card in hand right now.
+    fn want(obs: &Observation, c: Inst) -> i32 {
+        let info = obs.info(c);
+        let cat = obs.catalog();
+        let in_play = Self::names_in_play(obs);
+        let in_hand = |n: &str| {
+            obs.hand()
+                .iter()
+                .filter(|&&h| obs.info(h).name == n)
+                .count() as i32
+        };
+        let deck: Vec<&tcg_rules::catalog::CardInfo> =
+            obs.my_decklist().iter().map(|&i| cat.get(i)).collect();
+        match info.kind {
+            Kind::Pokemon {
+                stage: Stage::Basic,
+            } => {
+                let starts_line = deck
+                    .iter()
+                    .any(|d| d.evolves_from.as_deref() == Some(info.name.as_str()));
+                let have = in_play.iter().filter(|n| **n == info.name).count() as i32
+                    + in_hand(&info.name);
+                let base = if starts_line {
+                    45
+                } else if !info.abilities.is_empty() {
+                    30
+                } else {
+                    12
+                };
+                base - 15 * have
+            }
+            Kind::Pokemon { stage } => {
+                let from = info.evolves_from.as_deref().unwrap_or("");
+                let ready = in_play.contains(&from) || in_hand(from) > 0;
+                let candy_ready = stage == Stage::Stage2
+                    && cat
+                        .evolves_from
+                        .get(from)
+                        .is_some_and(|b| in_play.contains(&b.as_str()));
+                (if ready || candy_ready { 55 } else { 25 }) - 20 * in_hand(&info.name)
+            }
+            Kind::Trainer(TrainerKind::Supporter) => {
+                if obs
+                    .hand()
+                    .iter()
+                    .any(|&h| obs.info(h).kind == Kind::Trainer(TrainerKind::Supporter))
+                {
+                    5
+                } else {
+                    40
+                }
+            }
+            Kind::Trainer(TrainerKind::Item) => 20,
+            Kind::Trainer(_) => 5,
+            Kind::Energy { .. } => {
+                if obs
+                    .hand()
+                    .iter()
+                    .any(|&h| matches!(obs.info(h).kind, Kind::Energy { .. }))
+                {
+                    5
+                } else {
+                    32
+                }
+            }
+        }
+    }
+
+    fn damage(obs: &Observation, s: &Slot, moved: bool) -> u16 {
+        obs.best_damage(s, moved)
+    }
+
+    /// The best attack the slot could reach if it had one more Energy `e`.
+    fn gains_attack(obs: &Observation, s: &Slot, e: Inst) -> bool {
+        let info = obs.info(s.top());
+        let mut prov = obs.provided(s);
+        let before = info
+            .attacks
+            .iter()
+            .filter(|a| can_pay(&a.cost, &prov))
+            .count();
+        prov.push(obs.provides(e));
+        info.attacks
+            .iter()
+            .filter(|a| can_pay(&a.cost, &prov))
+            .count()
+            > before
+    }
+
+    fn top_attack(obs: &Observation, s: &Slot) -> u16 {
+        obs.info(s.top())
+            .attacks
+            .iter()
+            .map(|a| a.base)
+            .max()
+            .unwrap_or(0)
+            + if obs.info(s.top()).stage() != Some(Stage::Basic) {
+                30
+            } else {
+                0
+            }
+    }
+
+    fn best_benched_damage(obs: &Observation) -> u16 {
+        obs.bench(obs.me)
+            .iter()
+            .map(|s| Self::damage(obs, s, true))
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn score(obs: &Observation, a: Action) -> Option<i32> {
+        let me = obs.me;
+        let active = obs.active(me);
+        let active_dmg = active.map_or(0, |s| Self::damage(obs, s, false));
+        Some(match a {
+            Action::Evolve(..) => 90,
+            Action::UseAbility(slot, n) => {
+                // Never shuffle away your last Pokémon in play.
+                let s = obs.slot(me, slot)?;
+                let leaves = obs
+                    .info(s.top())
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.get(n as usize))
+                    .is_some_and(|ab| {
+                        let mut all = Vec::new();
+                        tcg_effects::Step::walk(&ab.steps, &mut all);
+                        all.iter()
+                            .any(|st| matches!(st, tcg_effects::Step::ShuffleSelfIntoDeck))
+                    });
+                if leaves && obs.bench(me).is_empty() {
+                    return None;
+                }
+                85
+            }
+            Action::PlayTrainer(c) => {
+                let info = obs.info(c);
+                match (info.kind, info.name.as_str()) {
+                    (_, "Switch") => {
+                        if Self::best_benched_damage(obs) > active_dmg {
+                            75
+                        } else {
+                            return None;
+                        }
+                    }
+                    (_, "Rare Candy") => 88,
+                    (_, "Ultra Ball") => {
+                        if obs.hand().len() >= 5 {
+                            60
+                        } else {
+                            return None;
+                        }
+                    }
+                    (Kind::Trainer(TrainerKind::Item), _) => 70,
+                    (Kind::Trainer(TrainerKind::Supporter), _) => 45,
+                    _ => 30,
+                }
+            }
+            Action::PlayBasic(c) => 40 + Self::want(obs, c).max(0) / 2,
+            Action::AttachEnergy(e, slot) => {
+                let s = obs.slot(me, slot)?;
+                let gain = if Self::gains_attack(obs, s, e) { 25 } else { 0 };
+                let need = obs
+                    .info(s.top())
+                    .attacks
+                    .iter()
+                    .map(|a| a.cost.len())
+                    .max()
+                    .unwrap_or(0)
+                    > s.energy.len();
+                if !need {
+                    return Some(1);
+                }
+                40 + gain + (Self::top_attack(obs, s) / 20) as i32
+            }
+            Action::AttachTool(..) => 20,
+            Action::Retreat(to) => {
+                let s = obs.slot(me, to)?;
+                if Self::damage(obs, s, true) > active_dmg
+                    && obs.info(active?.top()).retreat as usize <= active?.energy.len()
+                {
+                    72
+                } else {
+                    return None;
+                }
+            }
+            Action::Attack(n) => {
+                let s = active?;
+                let info = obs.info(s.top());
+                let atk = info.attacks.get(n as usize)?;
+                // Prefer the attack with the most damage; avoid attacks whose text isn't implemented.
+                if info.coverage == Coverage::Partial {
+                    return None;
+                }
+                10 + (obs.best_damage(s, false).min(atk.base.max(1)) / 10) as i32
+            }
+            Action::EndTurn => 1,
+        })
+    }
+
+    fn top_k(obs: &Observation, d: &Decision, k: usize, best: bool) -> Vec<usize> {
+        let mut idx: Vec<(i32, usize)> = d
+            .options
+            .iter()
+            .enumerate()
+            .map(|(i, o)| {
+                (
+                    if let Opt::Card(c) = o {
+                        Self::want(obs, *c)
+                    } else {
+                        0
+                    },
+                    i,
+                )
+            })
+            .collect();
+        idx.sort_by_key(|&(w, i)| if best { (-w, i) } else { (w, i) });
+        if d.constraint == Constraint::DistinctEnergyType {
+            let mut out = Vec::new();
+            let mut types = Vec::new();
+            for (_, i) in idx {
+                if let Opt::Card(c) = d.options[i] {
+                    let t = obs.info(c).energy_type;
+                    if !types.contains(&t) && out.len() < k {
+                        types.push(t);
+                        out.push(i);
+                    }
+                }
+            }
+            return out;
+        }
+        idx.into_iter().take(k).map(|(_, i)| i).collect()
+    }
+
+    fn best_slot(obs: &Observation, d: &Decision, f: impl Fn(&Slot) -> i32) -> Vec<usize> {
+        let best = d
+            .options
+            .iter()
+            .enumerate()
+            .filter_map(|(i, o)| {
+                if let Opt::Slot(id) = o {
+                    obs.slot(obs.me, *id).map(|s| (f(s), i))
+                } else {
+                    None
+                }
+            })
+            .max_by_key(|&(v, i)| (v, std::cmp::Reverse(i)))
+            .map(|(_, i)| i)
+            .unwrap_or(0);
+        vec![best]
+    }
+}
+
+impl Player for Goldfish {
+    fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize> {
+        match d.prompt {
+            Prompt::Main => {
+                let mut best = (i32::MIN, 0);
+                for (i, o) in d.options.iter().enumerate() {
+                    if let Opt::Action(a) = o {
+                        if let Some(s) = Self::score(obs, *a) {
+                            if s > best.0 {
+                                best = (s, i);
+                            }
+                        }
+                    }
+                }
+                vec![best.1]
+            }
+            Prompt::SetupActive => {
+                // Start with the Basic we least want on the Bench: no line, no Ability, cheap retreat.
+                let mut idx: Vec<(i32, usize)> = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| {
+                        let Opt::Card(c) = o else { return (0, i) };
+                        let info = obs.info(*c);
+                        (
+                            Self::want(obs, *c)
+                                + 5 * info.retreat as i32
+                                + if info.ex { 20 } else { 0 },
+                            i,
+                        )
+                    })
+                    .collect();
+                idx.sort();
+                vec![idx[0].1]
+            }
+            Prompt::SetupBench => (0..d.max).collect(),
+            Prompt::Search | Prompt::Pick | Prompt::AttachCards => {
+                let positive = d
+                    .options
+                    .iter()
+                    .filter(|o| matches!(o, Opt::Card(c) if Self::want(obs, *c) > 0))
+                    .count();
+                Self::top_k(obs, d, positive.clamp(d.min, d.max).max(d.min), true)
+            }
+            Prompt::Discard => Self::top_k(obs, d, d.min, false),
+            Prompt::MoveSelection => Self::top_k(obs, d, d.min, true),
+            Prompt::NewActive | Prompt::SwitchTarget => {
+                Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
+            }
+            Prompt::AttachTarget => Self::best_slot(obs, d, |s| Self::top_attack(obs, s) as i32),
+            Prompt::EvolveTarget | Prompt::Mode | Prompt::RetreatEnergy => {
+                (0..d.min.max(1)).collect()
+            }
+            Prompt::UseTriggered => vec![0],
+        }
+    }
+}
+
+// ───────────────────────────── running games ─────────────────────────────
+
+/// What happened in one goldfish game, by your own turn number (1-based).
+#[derive(Debug, Clone, Default)]
+pub struct GameRecord {
+    pub mulligans: u8,
+    pub opening_hand: Vec<CardIdx>,
+    pub prized: Vec<CardIdx>,
+    /// Card name → your first turn it was in play.
+    pub in_play_by: HashMap<String, u16>,
+    /// Your turn → damage of the attack made that turn.
+    pub attacks: Vec<(u16, u16)>,
+    pub outcome: Option<Outcome>,
+}
+
+/// Play one goldfish game: `deck` against no opponent, for `turns` of your turns.
+pub fn goldfish_game(
+    cat: &Arc<Catalog>,
+    deck: &[CardIdx],
+    going_first: bool,
+    seed: u64,
+    turns: u16,
+    player: &mut dyn Player,
+    check: bool,
+) -> Result<GameRecord, String> {
+    let opts = Options {
+        goldfish: true,
+        max_turns: turns,
+        check_invariants: check,
+    };
+    let mut g = Game::new(
+        cat.clone(),
+        [deck.to_vec(), Vec::new()],
+        if going_first { 0 } else { 1 },
+        seed,
+        opts,
+    );
+    let mut rec = GameRecord::default();
+    while let Some(d) = g.decision() {
+        if d.prompt == Prompt::SetupActive {
+            rec.opening_hand = g.players[0].hand.iter().map(|&c| g.idx(c)).collect();
+            rec.mulligans = g.players[0].mulligans;
+        }
+        let d = d.clone();
+        let picks = player.decide(&g.observe(d.actor), &d);
+        if let Err(e) = g.answer(&picks) {
+            if e.starts_with("invariant") {
+                return Err(e);
+            }
+            // A player broke a constraint: fall back to the first valid-looking answer.
+            g.answer(&(0..d.min).collect::<Vec<_>>())
+                .map_err(|e2| format!("{e}; fallback: {e2}"))?;
+        }
+    }
+    rec.prized = g.players[0].prizes.iter().map(|&c| g.idx(c)).collect();
+    let mut my_turn = 0u16;
+    for e in &g.log {
+        match e {
+            Event::TurnStarted { player: 0, .. } => my_turn += 1,
+            Event::PutInPlay {
+                player: 0, card, ..
+            }
+            | Event::Evolved {
+                player: 0, card, ..
+            } => {
+                rec.in_play_by
+                    .entry(cat.get(*card).name.clone())
+                    .or_insert(my_turn.max(1));
+            }
+            Event::Attacked {
+                player: 0, damage, ..
+            } => rec.attacks.push((my_turn, *damage)),
+            _ => {}
+        }
+    }
+    // Pokémon placed during setup count as in play from turn 1.
+    rec.outcome = g.outcome.clone();
+    Ok(rec)
+}
+
+/// Coverage of a decklist (DESIGN.md §4.4): card name and level, per distinct card.
+pub fn coverage(cat: &Catalog, deck: &[CardIdx]) -> Vec<(String, Coverage, usize)> {
+    let mut out: Vec<(String, Coverage, usize)> = Vec::new();
+    for &c in deck {
+        let info = cat.get(c);
+        match out.iter_mut().find(|(n, ..)| *n == info.name) {
+            Some(e) => e.2 += 1,
+            None => out.push((info.name.clone(), info.coverage, 1)),
+        }
+    }
+    out.sort_by_key(|(n, c, _)| (*c as u8, n.clone()));
+    out
+}
+
+/// Whether a card's Abilities include a trigger (for reports).
+pub fn has_trigger(cat: &Catalog, c: CardIdx, t: Trigger) -> bool {
+    cat.triggered(c, t).is_some()
+}
