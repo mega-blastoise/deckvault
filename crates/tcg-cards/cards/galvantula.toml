@@ -1,0 +1,10 @@
+name = "Galvantula"
+text = '''
+Ability Compound Eyes: Attacks used by this Pokémon do 50 more damage to your opponent's Active Pokémon that has an Ability (before applying Weakness and Resistance).
+Attack Shocking Web [Grass,Colorless] 50+: If this Pokémon has any Lightning Energy attached, this attack does 80 more damage.'''
+status = "provisional"
+continuous = [{ attack_bonus = { amount = 50, defender_has_ability = true } }]
+
+[[attacks]]
+name = "Shocking Web"
+steps = [{ add_damage = { amount = 80, if = { this_has_energy_type = { energy_type = "lightning" } } } }]

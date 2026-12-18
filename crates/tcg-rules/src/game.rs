@@ -71,6 +71,16 @@ pub enum Prompt {
     CounterCount,
     /// Which of the opponent's Pokémon to discard Energy from.
     EnergyHolder,
+    /// Basic Energy to discard from your Pokémon for damage (Bellowing Thunder).
+    DiscardForDamage,
+    /// Which of your Pokémon to move Energy from.
+    EnergySource,
+    /// Energy from your other Pokémon to move to this one (Rapid Vernier).
+    MoveEnergyCards,
+    /// Whether to discard the Stadium in play (Snow Sink).
+    DiscardStadium,
+    /// Whether to shuffle Energy into the deck for an extra effect.
+    ShuffleEnergy,
     Mode,
     UseTriggered,
     RetreatEnergy,
@@ -169,6 +179,9 @@ struct Ctx {
     damage: u16,
     /// The attack's damage to the Defending Pokémon has been placed.
     damage_done: bool,
+    /// The attack ignores Weakness, Resistance and effects on the Defending
+    /// Pokémon.
+    pierce: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -231,6 +244,10 @@ pub struct Game {
     turn_log_start: usize,
     rng: ChaCha8Rng,
     next_slot: SlotId,
+    /// The attack being resolved ignores Weakness, Resistance and effects on
+    /// the Defending Pokémon (Demolish). Its damage may be placed after its
+    /// steps' context has closed.
+    pierce: bool,
     phase: Phase,
     frames: Vec<Frame>,
     ctxs: Vec<Ctx>,
@@ -320,6 +337,7 @@ impl Game {
             turn_log_start: 0,
             rng: ChaCha8Rng::seed_from_u64(seed),
             next_slot: 1,
+            pierce: false,
             phase: Phase::Setup(0),
             frames: Vec::new(),
             ctxs: Vec::new(),
@@ -372,6 +390,7 @@ impl Game {
             turn_log_start: 0,
             rng: ChaCha8Rng::seed_from_u64(7),
             next_slot,
+            pierce: false,
             phase: Phase::Main,
             frames: Vec::new(),
             ctxs: Vec::new(),
@@ -441,8 +460,13 @@ impl Game {
         self.advance();
         if self.opts.check_invariants {
             let stadium = self.stadium.map(|s| self.cards[s as usize].1);
-            check_invariants(&self.players, self.deck_sizes, stadium)
-                .map_err(|e| format!("invariant: {e}"))?;
+            check_invariants(
+                &self.players,
+                self.deck_sizes,
+                stadium,
+                [self.bench_limit(0), self.bench_limit(1)],
+            )
+            .map_err(|e| format!("invariant: {e}"))?;
         }
         Ok(())
     }
@@ -730,7 +754,7 @@ impl Game {
                 Kind::Pokemon {
                     stage: Stage::Basic,
                 } => {
-                    if pl.bench.len() < 5 {
+                    if pl.bench.len() < self.bench_limit(p) {
                         out.push(Action::PlayBasic(c));
                     }
                 }
@@ -826,8 +850,9 @@ impl Game {
             }
             if !self.is_first_turn_of_first_player(p) && !a.cond.immobile() {
                 let prov = self.provided(a);
+                let locked = self.lingers(NextTurnEffect::ThisCantAttack, Some(a.id));
                 for (n, atk) in self.info(a.top()).attacks.iter().enumerate() {
-                    if can_pay(&atk.cost, &prov) {
+                    if !locked && can_pay(&atk.cost, &prov) {
                         out.push(Action::Attack(n as u8));
                     }
                 }
@@ -976,6 +1001,16 @@ impl Game {
                 _ => 0,
             })
             .sum();
+        let skyliner = self.info(s.top()).is_basic_pokemon()
+            && self.players.iter().any(|pl| {
+                pl.slots().any(|x| x.id == s.id)
+                    && pl.slots().any(|x| {
+                        self.has_continuous(x, |k| matches!(k, Continuous::NoRetreatForYourBasics))
+                    })
+            });
+        if skyliner {
+            return 0;
+        }
         (self.info(s.top()).retreat as i32 + delta).max(0) as usize
     }
 
@@ -1623,6 +1658,7 @@ impl Game {
                 if !ctx.damage_done {
                     self.damage_defender(ctx.player, slot, ctx.damage);
                 }
+                self.pierce = false;
                 self.check_knockouts();
                 if self.outcome.is_none() {
                     self.end_turn_pending = true;
@@ -1670,17 +1706,58 @@ impl Game {
             return;
         };
         let dinfo = self.info(def.top());
-        if self.lingers(NextTurnEffect::ThisPreventAttacks, Some(target)) {
+        // Demolish: no Weakness, Resistance or effects on the Defending Pokémon.
+        let pierce =
+            active && (self.pierce || self.ctxs.last().is_some_and(|c| c.is_attack && c.pierce));
+        if !pierce && self.lingers(NextTurnEffect::ThisPreventAttacks, Some(target)) {
             return;
         }
-        let attacker_ex = self.players[p as usize]
-            .slots()
-            .find(|s| s.id == attacker)
-            .is_some_and(|s| self.info(s.top()).ex);
-        if attacker_ex && self.has_continuous(def, |c| matches!(c, Continuous::PreventDamageFromEx))
+        let atk_slot = self.players[p as usize].slots().find(|s| s.id == attacker);
+        let ainfo = atk_slot.map(|s| self.info(s.top()));
+        let attacker_ex = ainfo.is_some_and(|i| i.ex);
+        let attacker_ability = ainfo.is_some_and(|i| !i.abilities.is_empty());
+        if !pierce
+            && ((attacker_ex
+                && self.has_continuous(def, |c| matches!(c, Continuous::PreventDamageFromEx)))
+                || (attacker_ability
+                    && self.has_continuous(def, |c| {
+                        matches!(c, Continuous::PreventDamageFromAbilityPokemon)
+                    })))
         {
             return;
         }
+        let full_hp = def.damage == 0;
+        let survives = self.has_continuous(def, |c| matches!(c, Continuous::SurviveAtFullHp));
+        let def_hp = self.max_hp(def);
+        // Step 2: effects on the attacking Pokémon that add damage to the
+        // opponent's Active Pokémon.
+        let bonus: i32 = match (active, atk_slot) {
+            (true, Some(s)) => self
+                .continuous(s)
+                .map(|c| match c {
+                    Continuous::AttackBonus {
+                        amount,
+                        holder,
+                        attacker_type,
+                        defender_ex,
+                        defender_has_ability,
+                    } => {
+                        let i = self.info(s.top());
+                        let ok = holder.as_ref().is_none_or(|h| *h == i.name)
+                            && attacker_type.is_none_or(|t| i.ptype == Some(t))
+                            && (!defender_ex || dinfo.ex)
+                            && (!defender_has_ability || !dinfo.abilities.is_empty());
+                        if ok {
+                            i32::from(*amount)
+                        } else {
+                            0
+                        }
+                    }
+                    _ => 0,
+                })
+                .sum(),
+            _ => 0,
+        };
         let less = self
             .lingering
             .iter()
@@ -1691,8 +1768,8 @@ impl Game {
                 _ => 0,
             })
             .sum::<i32>();
-        let mut d = i32::from(damage);
-        if active {
+        let mut d = i32::from(damage) + bonus;
+        if active && !pierce {
             let atype = self.players[p as usize]
                 .slots()
                 .find(|s| s.id == attacker)
@@ -1728,9 +1805,15 @@ impl Game {
             }
         }
         // Step 5: effects on the Defending Pokémon.
-        d -= less;
+        if !pierce {
+            d -= less;
+        }
         if d <= 0 {
             return;
+        }
+        // Resolute Heart: survive at 10 HP from full HP.
+        if survives && full_hp && d >= i32::from(def_hp) {
+            d = i32::from(def_hp) - 10;
         }
         self.place_damage(o as u8, target, d as u16);
     }
@@ -1880,6 +1963,7 @@ impl Game {
                 }
             }
         }
+        self.trim_benches();
         let mut wins = [0u8; 2];
         for w in 0..2 {
             let o = 1 - w;
@@ -1990,12 +2074,114 @@ impl Game {
                 self.players[p as usize].limbo.extend_from_slice(cards);
                 self.ctxs[c].selection.extend_from_slice(cards);
             }
+            // The deck's top is its end: the first card chosen goes on top.
+            Dest::DeckTop => self.players[p as usize].deck.extend(cards.iter().rev()),
         }
         self.ctxs[c].last_moved = cards.len();
     }
 
+    /// Which of player `p`'s Pokémon has Energy card `e` attached.
+    fn holder_of(&self, p: u8, e: Inst) -> Option<SlotId> {
+        self.players[p as usize]
+            .slots()
+            .find(|s| s.energy.contains(&e))
+            .map(|s| s.id)
+    }
+
+    /// Discard Energy cards attached to player `p`'s Pokémon `id`.
+    fn discard_attached(&mut self, p: u8, id: SlotId, energy: &[Inst]) {
+        let pl = &mut self.players[p as usize];
+        if let Some(s) = pl.slot_mut(id) {
+            s.energy.retain(|e| !energy.contains(e));
+        }
+        pl.discard.extend_from_slice(energy);
+    }
+
+    /// Move cards just discarded by player `p` into their hand.
+    fn return_discarded_to_hand(&mut self, p: u8, cards: &[Inst]) {
+        let pl = &mut self.players[p as usize];
+        pl.discard.retain(|x| !cards.contains(x));
+        pl.hand.extend_from_slice(cards);
+    }
+
+    /// Move Energy card `e` from one of player `p`'s Pokémon to another.
+    fn move_energy(&mut self, p: u8, from: SlotId, to: SlotId, e: Inst) {
+        let pl = &mut self.players[p as usize];
+        if let Some(s) = pl.slot_mut(from) {
+            s.energy.retain(|&x| x != e);
+        }
+        if let Some(s) = pl.slot_mut(to) {
+            s.energy.push(e);
+        }
+    }
+
+    /// Ask the acting player yes or no for context `c`'s current step.
+    fn ask_yes_no(&self, c: usize, prompt: Prompt) -> Flow {
+        let ctx = &self.ctxs[c];
+        Flow::Ask(
+            Decision {
+                actor: ctx.player,
+                prompt,
+                options: vec![Opt::Yes, Opt::No],
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: ctx.source,
+            },
+            StepState::default(),
+        )
+    }
+
     fn bench_space(&self, p: u8) -> usize {
-        5 - self.players[p as usize].bench.len()
+        self.bench_limit(p)
+            .saturating_sub(self.players[p as usize].bench.len())
+    }
+
+    /// Up to 8 Benched Pokémon with Area Zero Underdepths in play and a Tera
+    /// Pokémon of your own in play; otherwise 5.
+    pub fn bench_limit(&self, p: u8) -> usize {
+        let n = self.stadium.and_then(|st| {
+            self.info(st).def.as_ref().and_then(|d| {
+                d.continuous.iter().find_map(|c| match c {
+                    Continuous::BenchSizeWithTera { n } => Some(*n as usize),
+                    _ => None,
+                })
+            })
+        });
+        match n {
+            Some(n)
+                if self.players[p as usize]
+                    .slots()
+                    .any(|s| self.info(s.top()).tera) =>
+            {
+                n
+            }
+            _ => 5,
+        }
+    }
+
+    /// Discard Benched Pokémon over the limit (Area Zero Underdepths left
+    /// play, or the last Tera Pokémon did). The rules let the player choose;
+    /// this keeps the Pokémon with the most cards attached.
+    fn trim_benches(&mut self) {
+        for q in 0..2u8 {
+            let limit = self.bench_limit(q);
+            let pl = &mut self.players[q as usize];
+            if pl.bench.len() <= limit {
+                continue;
+            }
+            pl.bench.sort_by_key(|s| {
+                std::cmp::Reverse(s.energy.len() + s.stack.len() + s.tool.is_some() as usize)
+            });
+            let extra: Vec<Slot> = pl.bench.drain(limit..).collect();
+            for s in extra {
+                self.log.push(Event::LeftPlay {
+                    player: q,
+                    slot: s.id,
+                });
+                self.players[q as usize].discard.extend(s.cards());
+            }
+        }
     }
 
     fn count(&self, c: usize, n: &Count) -> usize {
@@ -2008,6 +2194,12 @@ impl Game {
                 .who_of(p, *who)
                 .into_iter()
                 .map(|q| self.players[q as usize].bench.len())
+                .sum(),
+            Count::EnergyOnActives => self
+                .players
+                .iter()
+                .filter_map(|pl| pl.active.as_ref())
+                .map(|s| s.energy.len())
                 .sum(),
             Count::InPlay { who, filter } => self
                 .who_of(p, *who)
@@ -2106,6 +2298,15 @@ impl Game {
                 matches!(e, Event::KnockedOut { player, turn, .. }
                     if *player as usize == p && *turn + 1 == self.turn)
             }),
+            Cond::HasPokemonWithRemainingHp { max_remaining } => self.players[p]
+                .slots()
+                .any(|s| self.max_hp(s).saturating_sub(s.damage) <= *max_remaining),
+            Cond::CanMoveBasicEnergy => {
+                self.players[p].slots().count() >= 2
+                    && self.players[p]
+                        .slots()
+                        .any(|s| s.energy.iter().any(|&e| self.info(e).basic_energy()))
+            }
             Cond::Not(c) => !self.eval(ctx, c),
         }
     }
@@ -2206,6 +2407,9 @@ impl Game {
                 | Step::SetDamage { .. }
                 | Step::DamagePer { .. }
                 | Step::If { .. }
+                | Step::IgnoreDefenderEffects
+                | Step::FlipUntilTails { .. }
+                | Step::DiscardEnergyForDamage { .. }
         );
         if !modifier && self.ctxs[c].is_attack && !self.ctxs[c].damage_done {
             self.place_attack_damage(c);
@@ -2760,6 +2964,143 @@ impl Game {
             } else {
                 otherwise.clone()
             }),
+            Step::IgnoreDefenderEffects => {
+                self.ctxs[c].pierce = true;
+                self.pierce = true;
+                Flow::Next
+            }
+            Step::FlipUntilTails { per } => {
+                let mut heads = 0u16;
+                while heads < 100 && self.flip(p) {
+                    heads += 1;
+                }
+                self.ctxs[c].damage += per * heads;
+                Flow::Next
+            }
+            Step::DiscardEnergyForDamage { .. } => {
+                let cands: Vec<Inst> = self.players[p as usize]
+                    .slots()
+                    .flat_map(|s| s.energy.iter().copied())
+                    .filter(|&e| self.info(e).basic_energy())
+                    .collect();
+                if cands.is_empty() {
+                    self.ctxs[c].damage = 0;
+                    return Flow::Next;
+                }
+                let n = cands.len();
+                Flow::Ask(
+                    self.card_decision(c, Prompt::DiscardForDamage, &cands, 0, n),
+                    StepState::default(),
+                )
+            }
+            Step::SwitchThisToActive => {
+                let Some(id) = ctx.this else {
+                    return Flow::Next;
+                };
+                let benched = self.players[p as usize].bench.iter().any(|s| s.id == id);
+                if benched && self.players[p as usize].active.is_some() {
+                    self.swap_active(p, id);
+                    self.ctxs[c].last_moved = 1;
+                }
+                Flow::Next
+            }
+            Step::DiscardThisEnergy { n, to_hand } => {
+                let Some(id) = ctx.this else {
+                    return Flow::Next;
+                };
+                let energy = self.players[p as usize]
+                    .slot(id)
+                    .map(|s| s.energy.clone())
+                    .unwrap_or_default();
+                let k = usize::from(*n).min(energy.len());
+                if k == energy.len() {
+                    self.discard_attached(p, id, &energy);
+                    if *to_hand {
+                        self.return_discarded_to_hand(p, &energy);
+                    }
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    self.card_decision(c, Prompt::Discard, &energy, k, k),
+                    StepState::default(),
+                )
+            }
+            Step::ShuffleThisEnergyIntoDeck { n } => {
+                self.ctxs[c].last_moved = 0;
+                let Some(id) = ctx.this else {
+                    return Flow::Next;
+                };
+                let have = self.players[p as usize]
+                    .slot(id)
+                    .map_or(0, |s| s.energy.len());
+                if have < usize::from(*n) {
+                    return Flow::Next;
+                }
+                self.ask_yes_no(c, Prompt::ShuffleEnergy)
+            }
+            Step::MoveEnergy { basic, to_this, .. } => {
+                let ok = |g: &Self, e: Inst| !*basic || g.info(e).basic_energy();
+                if *to_this {
+                    let Some(id) = ctx.this else {
+                        return Flow::Next;
+                    };
+                    let cands: Vec<Inst> = self.players[p as usize]
+                        .slots()
+                        .filter(|s| s.id != id)
+                        .flat_map(|s| s.energy.iter().copied())
+                        .filter(|&e| ok(self, e))
+                        .collect();
+                    if cands.is_empty() {
+                        return Flow::Next;
+                    }
+                    let n = cands.len();
+                    return Flow::Ask(
+                        self.card_decision(c, Prompt::MoveEnergyCards, &cands, 0, n),
+                        StepState::default(),
+                    );
+                }
+                let sources: Vec<SlotId> = self.players[p as usize]
+                    .slots()
+                    .filter(|s| s.energy.iter().any(|&e| ok(self, e)))
+                    .map(|s| s.id)
+                    .collect();
+                if sources.is_empty() || self.players[p as usize].slots().count() < 2 {
+                    return Flow::Next;
+                }
+                self.ask_slot(c, Prompt::EnergySource, &sources, StepState::default())
+            }
+            Step::HealAllLowHp { max_remaining } => {
+                let slots: Vec<SlotId> = self.players[p as usize]
+                    .slots()
+                    .filter(|s| {
+                        s.damage > 0 && self.max_hp(s).saturating_sub(s.damage) <= *max_remaining
+                    })
+                    .map(|s| s.id)
+                    .collect();
+                match slots.len() {
+                    0 => Flow::Next,
+                    1 => {
+                        if let Some(s) = self.players[p as usize].slot_mut(slots[0]) {
+                            s.damage = 0;
+                        }
+                        Flow::Next
+                    }
+                    _ => self.ask_slot(c, Prompt::HealTarget, &slots, StepState::default()),
+                }
+            }
+            Step::DiscardHand => {
+                let pl = &mut self.players[p as usize];
+                let h: Vec<Inst> = pl.hand.drain(..).collect();
+                self.ctxs[c].last_moved = h.len();
+                pl.discard.extend(h);
+                Flow::Next
+            }
+            Step::DiscardStadium => {
+                if self.stadium.is_none() {
+                    return Flow::Next;
+                }
+                self.ask_yes_no(c, Prompt::DiscardStadium)
+            }
             Step::Escape { id } => Flow::Fail(format!("escape hatch {id} is not implemented")),
         }
     }
@@ -2925,6 +3266,107 @@ impl Game {
                     unreachable!()
                 };
                 self.heal(c, step, slot);
+                Flow::Next
+            }
+            Step::HealAllLowHp { .. } => {
+                if let Opt::Slot(slot) = chosen[0] {
+                    if let Some(s) = self.players[p as usize].slot_mut(slot) {
+                        s.damage = 0;
+                    }
+                }
+                Flow::Next
+            }
+            Step::DiscardEnergyForDamage { per } => {
+                for &e in &cards {
+                    if let Some(id) = self.holder_of(p, e) {
+                        self.discard_attached(p, id, &[e]);
+                    }
+                }
+                self.ctxs[c].damage = per * cards.len() as u16;
+                Flow::Next
+            }
+            Step::DiscardThisEnergy { to_hand, .. } => {
+                if let Some(id) = self.ctxs[c].this {
+                    self.discard_attached(p, id, &cards);
+                    if *to_hand {
+                        self.return_discarded_to_hand(p, &cards);
+                    }
+                }
+                Flow::Next
+            }
+            Step::ShuffleThisEnergyIntoDeck { n } => {
+                if chosen[0] != Opt::Yes {
+                    return Flow::Next;
+                }
+                let Some(id) = self.ctxs[c].this else {
+                    return Flow::Next;
+                };
+                let pl = &mut self.players[p as usize];
+                let s = pl.slot_mut(id).unwrap();
+                let k = usize::from(*n).min(s.energy.len());
+                let moved: Vec<Inst> = s.energy.drain(..k).collect();
+                pl.deck.extend(moved);
+                self.shuffle(p);
+                self.ctxs[c].last_moved = k;
+                Flow::Next
+            }
+            Step::MoveEnergy { to_this: true, .. } => {
+                let Some(to) = self.ctxs[c].this else {
+                    return Flow::Next;
+                };
+                for &e in &cards {
+                    if let Some(from) = self.holder_of(p, e) {
+                        self.move_energy(p, from, to, e);
+                    }
+                }
+                self.ctxs[c].last_moved = cards.len();
+                Flow::Next
+            }
+            Step::MoveEnergy { basic, .. } => match st.stage {
+                0 => {
+                    let Opt::Slot(from) = chosen[0] else {
+                        unreachable!()
+                    };
+                    let energy: Vec<Inst> = self.players[p as usize]
+                        .slot(from)
+                        .map(|s| s.energy.clone())
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|&e| !*basic || self.info(e).basic_energy())
+                        .collect();
+                    st.slot = Some(from);
+                    st.stage = 1;
+                    Flow::Ask(self.card_decision(c, Prompt::Pick, &energy, 1, 1), st)
+                }
+                1 => {
+                    st.cards = cards;
+                    st.stage = 2;
+                    let from = st.slot.unwrap();
+                    let targets: Vec<SlotId> = self.players[p as usize]
+                        .slots()
+                        .filter(|s| s.id != from)
+                        .map(|s| s.id)
+                        .collect();
+                    self.ask_slot(c, Prompt::AttachTarget, &targets, st)
+                }
+                _ => {
+                    let Opt::Slot(to) = chosen[0] else {
+                        unreachable!()
+                    };
+                    let (from, e) = (st.slot.unwrap(), st.cards[0]);
+                    self.move_energy(p, from, to, e);
+                    self.ctxs[c].last_moved = 1;
+                    Flow::Next
+                }
+            },
+            Step::DiscardStadium => {
+                if chosen[0] == Opt::Yes {
+                    if let Some(st) = self.stadium.take() {
+                        let owner = self.cards[st as usize].1 as usize;
+                        self.players[owner].discard.push(st);
+                        self.trim_benches();
+                    }
+                }
                 Flow::Next
             }
             Step::PlaceCounters { n, on } => {
@@ -3164,6 +3606,10 @@ impl<'a> Observation<'a> {
     /// HP after effects.
     /// Damage counters can't be put on player `p`'s Pokémon `id` by the
     /// other player's effects (Battle Cage on a Benched Pokémon).
+    /// Who played the Stadium in play.
+    pub fn stadium_owner(&self) -> Option<u8> {
+        self.g.stadium.map(|s| self.g.cards[s as usize].1)
+    }
     pub fn counters_blocked(&self, p: u8, id: SlotId) -> bool {
         self.g.counters_blocked(p, id)
     }
@@ -3240,6 +3686,16 @@ impl<'a> Observation<'a> {
                 Step::DamagePer { amount, count, add } => {
                     let k = self.g.count_for(self.me, count) as u16;
                     dmg = if *add { dmg + amount * k } else { amount * k };
+                }
+                // Expected heads before the first tails: 1.
+                Step::FlipUntilTails { per } => dmg += per,
+                Step::DiscardEnergyForDamage { per } => {
+                    let k = self.g.players[self.me as usize]
+                        .slots()
+                        .flat_map(|x| x.energy.iter())
+                        .filter(|&&e| self.g.info(e).basic_energy())
+                        .count() as u16;
+                    dmg = per * k;
                 }
                 _ => {}
             }

@@ -1,0 +1,10 @@
+name = "Cornerstone Mask Ogerpon ex"
+text = '''
+Ability Cornerstone Stance: Prevent all damage from attacks done to this Pokémon by your opponent's Pokémon that have an Ability.
+Attack Demolish [Fighting,Colorless,Colorless] 140: This attack's damage isn't affected by Weakness or Resistance, or by any effects on your opponent's Active Pokémon.'''
+status = "provisional"
+continuous = ["prevent_damage_from_ability_pokemon"]
+
+[[attacks]]
+name = "Demolish"
+steps = ["ignore_defender_effects"]

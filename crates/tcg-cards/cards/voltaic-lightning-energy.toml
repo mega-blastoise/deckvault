@@ -1,0 +1,8 @@
+name = "Voltaic Lightning Energy"
+text = '''
+As long as this card is attached to a Pokémon, it provides Lightning Energy. Attacks used by the Lightning Pokémon this card is attached to do 20 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).'''
+status = "provisional"
+continuous = [{ attack_bonus = { amount = 20, attacker_type = "lightning" } }]
+
+[energy]
+provides = "lightning"

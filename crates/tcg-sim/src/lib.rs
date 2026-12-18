@@ -527,6 +527,59 @@ impl Player for Goldfish {
                 v.iter().take(d.min.max(1)).map(|x| x.2).collect()
             }
             Prompt::CounterSource => Self::best_slot(obs, d, |s| s.damage as i32),
+            Prompt::DiscardForDamage => {
+                // Enough Energy to Knock Out the Defending Pokémon, else all.
+                let per = d
+                    .source
+                    .and_then(|src| obs.catalog().get(src).def.clone())
+                    .and_then(|def| {
+                        def.attacks
+                            .iter()
+                            .flat_map(|a| a.steps.iter())
+                            .find_map(|s| match s {
+                                tcg_effects::Step::DiscardEnergyForDamage { per } => Some(*per),
+                                _ => None,
+                            })
+                    })
+                    .unwrap_or(70)
+                    .max(1);
+                let need = obs
+                    .active(1 - obs.me)
+                    .map_or(u16::MAX, |s| obs.max_hp(s).saturating_sub(s.damage));
+                let k = (need.div_ceil(per) as usize).clamp(1, d.max);
+                // Discard from the Bench first, keeping the attacker's Energy.
+                let active = obs
+                    .active(obs.me)
+                    .map(|s| s.energy.clone())
+                    .unwrap_or_default();
+                let mut idx: Vec<usize> = (0..d.options.len()).collect();
+                idx.sort_by_key(|&i| matches!(d.options[i], Opt::Card(c) if active.contains(&c)));
+                idx.truncate(k);
+                idx
+            }
+            Prompt::EnergySource => {
+                // From the Pokémon whose attacks matter least.
+                let worst = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => {
+                            obs.slot(obs.me, *id).map(|s| (Self::top_attack(obs, s), i))
+                        }
+                        _ => None,
+                    })
+                    .min()
+                    .map_or(0, |x| x.1);
+                vec![worst]
+            }
+            Prompt::MoveEnergyCards => (0..d.max).collect(),
+            Prompt::DiscardStadium => {
+                // Only the opponent's Stadium.
+                let yes = obs.stadium_owner().is_some_and(|o| o != obs.me);
+                vec![usize::from(!yes)]
+            }
+            Prompt::ShuffleEnergy => vec![0],
             Prompt::CounterCount => vec![d.options.len() - 1],
             Prompt::EnergyHolder => {
                 // The opponent's Pokémon with the most Energy.

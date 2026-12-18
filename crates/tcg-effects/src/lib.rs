@@ -91,6 +91,33 @@ pub enum Continuous {
     /// Psyduck's Damp: Pokémon in play lose Abilities that Knock Out the
     /// Pokémon using them.
     Damp,
+    /// Area Zero Underdepths: a player with a Tera Pokémon in play can have
+    /// up to `n` Benched Pokémon.
+    BenchSizeWithTera { n: u8 },
+    /// Cornerstone Stance: prevent all damage done to this Pokémon by
+    /// attacks from the opponent's Pokémon that have an Ability.
+    PreventDamageFromAbilityPokemon,
+    /// Attacks used by the holder do `amount` more damage to the opponent's
+    /// Active Pokémon, before Weakness and Resistance. `holder` and
+    /// `attacker_type` restrict the attacker (Light Ball: Pikachu ex;
+    /// Voltaic Energy: Lightning Pokémon); `defender_ex` and
+    /// `defender_has_ability` restrict the Defending Pokémon.
+    AttackBonus {
+        amount: u16,
+        #[serde(default)]
+        holder: Option<String>,
+        #[serde(default)]
+        attacker_type: Option<EnergyType>,
+        #[serde(default)]
+        defender_ex: bool,
+        #[serde(default)]
+        defender_has_ability: bool,
+    },
+    /// Resolute Heart: with full HP, damage from an attack that would Knock
+    /// this Pokémon Out leaves it at 10 HP instead.
+    SurviveAtFullHp,
+    /// Skyliner: your Basic Pokémon in play have no Retreat Cost.
+    NoRetreatForYourBasics,
     /// Not yet implemented.
     Todo {
         note: String,
@@ -407,6 +434,52 @@ pub enum Step {
     },
     /// The Pokémon using this is Knocked Out.
     KnockOutThis,
+    /// This attack's damage isn't affected by Weakness or Resistance, or by
+    /// any effects on the opponent's Active Pokémon (Demolish).
+    IgnoreDefenderEffects,
+    /// Flip a coin until you get tails; `per` more damage for each heads.
+    FlipUntilTails {
+        per: u16,
+    },
+    /// Discard `n` Energy attached to this Pokémon (all of them if fewer),
+    /// or put them into your hand with `to_hand`.
+    DiscardThisEnergy {
+        n: u8,
+        #[serde(default)]
+        to_hand: bool,
+    },
+    /// Switch this Benched Pokémon with your Active Pokémon.
+    SwitchThisToActive,
+    /// Discard any amount of Basic Energy from your Pokémon; the attack
+    /// does `per` damage for each card discarded (Bellowing Thunder).
+    DiscardEnergyForDamage {
+        per: u16,
+    },
+    /// You may shuffle `n` Energy attached to this Pokémon into your deck;
+    /// `previous_step_moved_any` is true if you did.
+    ShuffleThisEnergyIntoDeck {
+        n: u8,
+    },
+    /// Move Energy between your Pokémon. Energy Switch: 1 Basic Energy from
+    /// one Pokémon to another. Rapid Vernier (`to_this`, `any_amount`): any
+    /// amount from your other Pokémon to this one.
+    MoveEnergy {
+        #[serde(default)]
+        basic: bool,
+        #[serde(default)]
+        to_this: bool,
+        #[serde(default)]
+        any_amount: bool,
+    },
+    /// Heal all damage from 1 of your Pokémon with `max_remaining` HP or
+    /// less remaining.
+    HealAllLowHp {
+        max_remaining: u16,
+    },
+    /// Discard your hand.
+    DiscardHand,
+    /// You may discard a Stadium in play.
+    DiscardStadium,
     /// Put the Pokémon using this and all attached cards into your hand.
     PutThisIntoHand,
     /// `who`'s Active Pokémon is now affected by a Special Condition.
@@ -501,6 +574,8 @@ pub enum Count {
         #[serde(default)]
         filter: Filter,
     },
+    /// Energy attached to both Active Pokémon.
+    EnergyOnActives,
 }
 
 impl Step {
@@ -681,6 +756,8 @@ pub enum NextTurnEffect {
     /// "takes `amount` more damage from attacks (after applying Weakness
     /// and Resistance)"
     TakesMore { amount: u16 },
+    /// "this Pokémon can't attack"
+    ThisCantAttack,
 }
 
 /// Which Pokémon a `next_turn` effect is on.
@@ -743,6 +820,8 @@ pub enum Dest {
     Bench,
     Discard,
     DeckBottom,
+    /// On top of the deck, in the order chosen.
+    DeckTop,
     /// Held for a following `move_selection` or `attach` step.
     Selection,
 }
@@ -832,6 +911,13 @@ pub enum Cond {
     KnockedOutLastTurn,
     /// You have more Prize cards remaining than your opponent.
     MorePrizesThanOpponent,
+    /// One of your Pokémon has `max_remaining` HP or less remaining.
+    HasPokemonWithRemainingHp {
+        max_remaining: u16,
+    },
+    /// One of your Pokémon has Basic Energy attached and you have another
+    /// Pokémon to move it to.
+    CanMoveBasicEnergy,
     Not(Box<Cond>),
 }
 

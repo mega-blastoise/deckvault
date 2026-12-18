@@ -1,0 +1,10 @@
+name = "Pikachu ex"
+text = '''
+Ability Resolute Heart: If this Pokémon has full HP and would be Knocked Out by damage from an attack, it is not Knocked Out, and its remaining HP becomes 10.
+Attack Topaz Bolt [Grass,Lightning,Metal] 300: Discard 3 Energy from this Pokémon.'''
+status = "provisional"
+continuous = ["survive_at_full_hp"]
+
+[[attacks]]
+name = "Topaz Bolt"
+steps = [{ discard_this_energy = { n = 3 } }]

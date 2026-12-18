@@ -130,6 +130,10 @@ pub struct CardInfo {
 }
 
 impl CardInfo {
+    pub fn basic_energy(&self) -> bool {
+        matches!(self.kind, Kind::Energy { basic: true })
+    }
+
     pub fn is_basic_pokemon(&self) -> bool {
         matches!(
             self.kind,

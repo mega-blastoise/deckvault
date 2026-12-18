@@ -1,0 +1,12 @@
+name = "Ciphermaniac's Codebreaking"
+text = '''
+Search your deck for 2 cards, shuffle your deck, then put those cards on top of it in any order.'''
+status = "provisional"
+
+[play]
+requires = ["deck_not_empty"]
+steps = [
+  { search = { filter = {}, max = 2, to = "selection" } },
+  "shuffle_deck",
+  { move_selection = { count = 2, to = "deck_top" } },
+]

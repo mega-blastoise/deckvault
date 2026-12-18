@@ -1,0 +1,17 @@
+name = "Mega Kangaskhan ex"
+text = '''
+Ability Run Errand: Once during your turn, if this Pokémon is in the Active Spot, you may use this Ability. Draw 2 cards. You can't use more than 1 Run Errand Ability each turn.
+Attack Rapid-Fire Combo [Colorless,Colorless,Colorless] 200+: Flip a coin until you get tails. This attack does 50 more damage for each heads.'''
+status = "provisional"
+
+[[abilities]]
+name = "Run Errand"
+trigger = "activated"
+once_per_turn = true
+limit_group = "Run Errand"
+requires = ["this_is_active"]
+steps = [{ draw = { n = 2 } }]
+
+[[attacks]]
+name = "Rapid-Fire Combo"
+steps = [{ flip_until_tails = { per = 50 } }]

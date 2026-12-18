@@ -1,0 +1,10 @@
+name = "Latias ex"
+text = '''
+Ability Skyliner: Your Basic Pokémon in play have no Retreat Cost.
+Attack Eon Blade [Psychic,Psychic,Colorless] 200: During your next turn, this Pokémon can't attack.'''
+status = "provisional"
+continuous = ["no_retreat_for_your_basics"]
+
+[[attacks]]
+name = "Eon Blade"
+steps = [{ next_turn = { effect = "this_cant_attack", during = "your_next_turn" } }]

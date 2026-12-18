@@ -1,0 +1,13 @@
+name = "Raging Bolt ex"
+text = '''
+Attack Burst Roar [Colorless] : Discard your hand and draw 6 cards.
+Attack Bellowing Thunder [Lightning,Fighting] 70×: You may discard any amount of Basic Energy from your Pokémon. This attack does 70 damage for each card you discarded in this way.'''
+status = "provisional"
+
+[[attacks]]
+name = "Burst Roar"
+steps = ["discard_hand", { draw = { n = 6 } }]
+
+[[attacks]]
+name = "Bellowing Thunder"
+steps = [{ discard_energy_for_damage = { per = 70 } }]

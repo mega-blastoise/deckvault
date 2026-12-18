@@ -1,0 +1,15 @@
+name = "Chien-Pao"
+text = '''
+Ability Snow Sink: When you play this Pokémon from your hand onto your Bench during your turn, you may discard a Stadium in play.
+Attack Icicle Loop [Water,Water,Colorless] 120: Put an Energy attached to this Pokémon into your hand.'''
+status = "provisional"
+
+[[abilities]]
+name = "Snow Sink"
+trigger = "on_play_to_bench"
+once_per_turn = true
+steps = ["discard_stadium"]
+
+[[attacks]]
+name = "Icicle Loop"
+steps = [{ discard_this_energy = { n = 1, to_hand = true } }]

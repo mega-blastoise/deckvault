@@ -1,0 +1,18 @@
+name = "Iron Leaves ex"
+text = '''
+Ability Rapid Vernier: When you play this Pokémon from your hand onto your Bench during your turn, you may switch it with your Active Pokémon. If you do, you may move any amount of Energy from your other Pokémon to this Pokémon.
+Attack Prism Edge [Grass,Grass,Colorless] 180: During your next turn, this Pokémon can't attack.'''
+status = "provisional"
+
+[[abilities]]
+name = "Rapid Vernier"
+trigger = "on_play_to_bench"
+once_per_turn = true
+steps = [
+  "switch_this_to_active",
+  { move_energy = { to_this = true, any_amount = true } },
+]
+
+[[attacks]]
+name = "Prism Edge"
+steps = [{ next_turn = { effect = "this_cant_attack", during = "your_next_turn" } }]

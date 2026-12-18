@@ -217,6 +217,7 @@ pub fn check_invariants(
     players: &[Player; 2],
     deck_sizes: [usize; 2],
     stadium: Option<u8>,
+    bench_limits: [usize; 2],
 ) -> Result<(), String> {
     for (p, pl) in players.iter().enumerate() {
         let count = pl.card_count() + usize::from(stadium == Some(p as u8));
@@ -226,7 +227,7 @@ pub fn check_invariants(
                 deck_sizes[p]
             ));
         }
-        if pl.bench.len() > 5 {
+        if pl.bench.len() > bench_limits[p] {
             return Err(format!("player {p}: bench of {}", pl.bench.len()));
         }
         if pl.prizes.len() > 6 {
