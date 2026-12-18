@@ -1,0 +1,7 @@
+name = "Risky Ruins"
+text = '''
+Whenever any player puts a Basic non-Darkness Pokémon onto their Bench during their turn, place 2 damage counters on that Pokémon.'''
+continuous = [{ counters_on_benched_basics = { n = 2, except = "darkness" } }]
+
+[play]
+steps = []

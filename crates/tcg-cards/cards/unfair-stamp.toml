@@ -1,0 +1,11 @@
+name = "Unfair Stamp"
+text = '''
+You can use this card only if any of your Pokémon were Knocked Out during your opponent's last turn. Each player shuffles their hand into their deck. Then, you draw 5 cards, and your opponent draws 2 cards.'''
+
+[play]
+requires = ["knocked_out_last_turn"]
+steps = [
+  { shuffle_hand_into_deck = { who = "each" } },
+  { draw = { n = 5 } },
+  { draw = { n = 2, who = "opponent" } },
+]

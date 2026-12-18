@@ -1,0 +1,7 @@
+name = "Budew"
+text = '''
+Attack Itchy Pollen [] 10: During your opponent's next turn, they can't play any Item cards from their hand.'''
+
+[[attacks]]
+name = "Itchy Pollen"
+steps = [{ next_turn = { effect = "opponent_cant_play_items" } }]

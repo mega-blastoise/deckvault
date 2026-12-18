@@ -16,4 +16,4 @@ steps = [
 
 [[attacks]]
 name = "Tuck Tail"
-steps = [{ todo = { note = "put this Pokémon and all attached cards into your hand" } }]
+steps = ["put_this_into_hand"]

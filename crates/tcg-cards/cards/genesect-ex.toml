@@ -15,4 +15,4 @@ steps = [
 
 [[attacks]]
 name = "Protect Charge"
-steps = [{ todo = { note = "takes 30 less damage during the opponent's next turn" } }]
+steps = [{ next_turn = { effect = { this_takes_less = { amount = 30 } } } }]

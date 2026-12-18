@@ -468,6 +468,21 @@ impl Player for Goldfish {
             }
             Prompt::CounterSource => Self::best_slot(obs, d, |s| s.damage as i32),
             Prompt::CounterCount => vec![d.options.len() - 1],
+            Prompt::EnergyHolder => {
+                // The opponent's Pokémon with the most Energy.
+                let opp = 1 - obs.me;
+                let best = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs.slot(opp, *id).map(|s| (s.energy.len(), i)),
+                        _ => None,
+                    })
+                    .max_by_key(|&(n, i)| (n, std::cmp::Reverse(i)))
+                    .map_or(0, |x| x.1);
+                vec![best]
+            }
         }
     }
 }

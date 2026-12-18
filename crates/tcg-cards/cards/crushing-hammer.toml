@@ -1,0 +1,6 @@
+name = "Crushing Hammer"
+text = '''
+Flip a coin. If heads, discard an Energy from 1 of your opponent's Pokémon.'''
+
+[play]
+steps = [{ flip = { heads = [{ discard_opponent_energy = { n = 1 } }] } }]

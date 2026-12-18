@@ -33,9 +33,9 @@ fn coverage_levels() {
         "Ultra Ball reprint"
     );
     assert_eq!(
-        level("me3-62"),
+        level("sv6-25"),
         Coverage::Partial,
-        "Meowth ex: Tuck Tail is todo"
+        "Teal Mask Ogerpon ex: Myriad Leaf Shower is todo"
     );
-    assert_eq!(level("me1-114"), Coverage::Missing, "Boss's Orders");
+    assert_eq!(level("sv6-149"), Coverage::Missing, "Festival Grounds");
 }
