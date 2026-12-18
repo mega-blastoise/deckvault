@@ -162,6 +162,10 @@ card by card, so a shared seed gives both the same shuffle, with only the
 swapped cards in different places. Because the shuffles are shared, a one-card
 swap that moves a goal by one percentage point is measurable in 40,000 games.
 
+`--compare-plan <plan>` (with `--plan`) compares two plans for the same
+list the same way, and can be combined with `--compare` to change both. Board
+goals can require a Tool (`board:Genesect with tool`).
+
 A comparison only measures what a game with no opponent can see. A swap that
 adds a card whose effect only acts on the opponent (Eri, Boss's Orders)
 measures the setup cost of the card it replaces, not the new card's value.

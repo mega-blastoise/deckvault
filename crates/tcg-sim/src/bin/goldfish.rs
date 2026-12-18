@@ -7,9 +7,10 @@
 //! from the bundled fixtures. With --plan, a scripted player follows the deck
 //! plan (see `Plan`); without it, the generic goldfish player plays.
 //!
-//! With `--compare <file>`, both lists play the same seeds (paired games),
-//! and each goal reports the second list's rate minus the first's with a 95%
-//! interval. The lists are aligned card by card, so only swapped cards move.
+//! With `--compare <file>` (another list) and/or `--compare-plan <file>`
+//! (another plan), A and B play the same seeds (paired games), and each goal
+//! reports B's rate minus A's with a 95% interval. Lists are aligned card by
+//! card, so only swapped cards move. `--compare-plan` needs `--plan`.
 //!
 //! Goals, each reported by turn:
 //! - `in_play:NAME`: NAME was in play at some point.
@@ -266,22 +267,36 @@ fn main() {
         return;
     }
 
-    let new_player = || -> Box<dyn Player> {
-        match &plan {
+    let player_for = |plan: &Option<Plan>| -> Box<dyn Player> {
+        match plan {
             Some(p) => Box::new(Scripted::new(p.clone())),
             None => Box::new(Goldfish),
         }
     };
+    let new_player = || player_for(&plan);
 
-    if let Some(other) = &compare_lines {
-        let (deck_b, removed, added) = align(&deck, &expand(&cat, other));
-        if let Some(p) = &plan {
+    let plan_b = arg(&args, "--compare-plan").map(|p| {
+        assert!(plan.is_some(), "--compare-plan needs --plan");
+        Plan::parse(&std::fs::read_to_string(&p).expect("plan file")).expect("plan")
+    });
+    if compare_lines.is_some() || plan_b.is_some() {
+        let (deck_b, removed, added) = match &compare_lines {
+            Some(other) => align(&deck, &expand(&cat, other)),
+            None => (deck.clone(), Vec::new(), Vec::new()),
+        };
+        let plan_b = plan_b.or_else(|| plan.clone());
+        if let Some(p) = &plan_b {
             if let Err(e) = p.check(&cat, &deck_b) {
-                println!("Note for the second list: {e}");
+                println!("Note for B: {e}");
             }
         }
         let mut swap = describe_swap(&cat, &removed, '-');
         swap.extend(describe_swap(&cat, &added, '+'));
+        if let (Some(a), Some(b)) = (&plan, &plan_b) {
+            if a.name != b.name || compare_lines.is_none() {
+                swap.push(format!("plan \"{}\" → \"{}\"", a.name, b.name));
+            }
+        }
         println!("Comparing B with A: {}", swap.join(", "));
         for &c in added.iter().chain(&removed) {
             let info = cat.get(c);
@@ -302,8 +317,8 @@ fn main() {
         }
         println!("Each game plays A and B on the same seed. B−A is in percentage points; * means its 95% interval excludes 0.\n");
         for first in [true, false] {
-            let run = |d: &[CardIdx]| -> Vec<GameRecord> {
-                let mut player = new_player();
+            let run = |d: &[CardIdx], p: &Option<Plan>| -> Vec<GameRecord> {
+                let mut player = player_for(p);
                 (0..n)
                     .map(|i| {
                         goldfish_game(
@@ -319,7 +334,7 @@ fn main() {
                     })
                     .collect()
             };
-            let (ra, rb) = (run(&deck), run(&deck_b));
+            let (ra, rb) = (run(&deck, &plan), run(&deck_b, &plan_b));
             println!(
                 "Going {} ({n} paired games):",
                 if first { "first" } else { "second" }
