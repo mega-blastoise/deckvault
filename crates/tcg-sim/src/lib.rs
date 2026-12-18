@@ -9,7 +9,7 @@ pub use versus::{versus_game, VersusRecord};
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use tcg_effects::{Stage, Step, TrainerKind, Trigger};
+use tcg_effects::{Continuous, Stage, Step, TrainerKind, Trigger};
 use tcg_rules::catalog::Kind;
 use tcg_rules::{
     can_pay, Action, CardIdx, Catalog, Constraint, Coverage, Decision, Event, Game, Inst,
@@ -134,6 +134,11 @@ impl Goldfish {
                         .is_some_and(|b| in_play.contains(&b.as_str()));
                 (if ready || candy_ready { 55 } else { 25 }) - 20 * in_hand(&info.name)
             }
+            Kind::Trainer(TrainerKind::Supporter)
+                if !obs.supporter_played() && Self::gusts(obs, c) && Self::gust_ready(obs) =>
+            {
+                70
+            }
             Kind::Trainer(TrainerKind::Supporter) => {
                 if obs
                     .hand()
@@ -146,6 +151,18 @@ impl Goldfish {
                 }
             }
             Kind::Trainer(TrainerKind::Item) => 20,
+            // Festival Grounds while a Festival Lead Pokémon is in play and
+            // it isn't: it doubles the attacks.
+            Kind::Trainer(TrainerKind::Stadium)
+                if info.name == "Festival Grounds"
+                    && obs
+                        .stadium()
+                        .is_none_or(|st| obs.info(st).name != info.name)
+                    && in_hand(&info.name) == 0
+                    && Self::festival_lead_in_play(obs) =>
+            {
+                90
+            }
             Kind::Trainer(_) => 5,
             Kind::Energy { .. } => {
                 if obs
@@ -286,6 +303,11 @@ impl Goldfish {
                             return None;
                         }
                     }
+                    (Kind::Trainer(TrainerKind::Stadium), "Festival Grounds")
+                        if Self::festival_lead_in_play(obs) =>
+                    {
+                        80
+                    }
                     (Kind::Trainer(TrainerKind::Item), _) => 70,
                     (Kind::Trainer(TrainerKind::Supporter), _) => 45,
                     _ => 30,
@@ -302,7 +324,48 @@ impl Goldfish {
                 }
                 40 + gain + (Self::top_attack(obs, s) / 20) as i32
             }
-            Action::AttachTool(..) => 20,
+            Action::AttachTool(t, slot) => {
+                let s = obs.slot(me, slot)?;
+                let is_active = active.is_some_and(|a| a.id == slot);
+                let tinfo = obs.info(s.top());
+                let effects = obs
+                    .info(t)
+                    .def
+                    .as_ref()
+                    .map(|d| d.continuous.clone())
+                    .unwrap_or_default();
+                let mut score = 20;
+                for c in effects.iter() {
+                    match c {
+                        // Damage Tools on a Pokémon that attacks, the Active
+                        // first (Brave Bangle on Dipplin, not Thwackey).
+                        Continuous::AttackBonus { no_rule_box, .. } => {
+                            if *no_rule_box && tinfo.rule_box {
+                                return None;
+                            }
+                            // Held until the Active attacks now and is the
+                            // best damage dealer in play.
+                            let now = Self::damage(obs, s, false);
+                            if !is_active || now == 0 || now < Self::best_benched_damage(obs) {
+                                return None;
+                            }
+                            score = 50;
+                        }
+                        Continuous::RetreatCost { .. } => {
+                            score = if is_active && obs.retreat_cost(s) > 0 {
+                                40
+                            } else {
+                                10
+                            };
+                        }
+                        Continuous::Hp { .. } => {
+                            score = if is_active { 35 } else { 20 };
+                        }
+                        _ => {}
+                    }
+                }
+                score
+            }
             Action::Retreat(to) => {
                 let s = obs.slot(me, to)?;
                 if Self::damage(obs, s, true) > active_dmg
@@ -343,6 +406,41 @@ impl Goldfish {
             }
             Action::EndTurn => 1,
         })
+    }
+
+    /// The Active Pokémon's best damage this turn, counting the Energy
+    /// still to be attached from hand (Boss's Orders comes before the
+    /// attachment).
+    fn damage_this_turn(obs: &Observation, s: &Slot) -> u16 {
+        let now = Self::damage(obs, s, false);
+        if obs.energy_attached() {
+            return now;
+        }
+        obs.hand()
+            .iter()
+            .filter(|&&e| matches!(obs.info(e).kind, Kind::Energy { .. }))
+            .map(|&e| {
+                let mut t = s.clone();
+                t.energy.push(e);
+                obs.best_damage(&t, false)
+            })
+            .max()
+            .unwrap_or(0)
+            .max(now)
+    }
+
+    /// One of your Pokémon in play has Festival Lead.
+    fn festival_lead_in_play(obs: &Observation) -> bool {
+        obs.active(obs.me)
+            .into_iter()
+            .chain(obs.bench(obs.me))
+            .any(|s| {
+                obs.info(s.top()).def.as_ref().is_some_and(|d| {
+                    d.continuous
+                        .iter()
+                        .any(|c| matches!(c, Continuous::FestivalLead))
+                })
+            })
     }
 
     /// A Pokémon in play could evolve into a card in your deck list that
@@ -522,8 +620,13 @@ impl Goldfish {
     /// Not worth it when the Defending Pokémon is a Knock Out for as many
     /// Prize cards. Among equals, the one with the most Energy, then the
     /// strongest attacker (a Dragapult ex over a Meowth ex).
+    /// A gust now would set up a Knock Out of a Benched Pokémon.
+    pub(crate) fn gust_ready(obs: &Observation) -> bool {
+        Self::has_opponent(obs) && Self::gust_target(obs).is_some()
+    }
+
     fn gust_target(obs: &Observation) -> Option<tcg_rules::SlotId> {
-        let dmg = Self::damage(obs, obs.active(obs.me)?, false);
+        let dmg = Self::damage_this_turn(obs, obs.active(obs.me)?);
         let ko = |s: &Slot| obs.max_hp(s).saturating_sub(s.damage) <= dmg;
         let active_prizes = obs
             .active(1 - obs.me)

@@ -445,6 +445,14 @@ impl Scripted {
                 }
                 None => -20,
             },
+            // A gust that sets up a Knock Out this turn, listed or not.
+            Kind::Trainer(TrainerKind::Supporter)
+                if !obs.supporter_played()
+                    && Goldfish::gusts(obs, c)
+                    && Goldfish::gust_ready(obs) =>
+            {
+                70
+            }
             Kind::Trainer(TrainerKind::Supporter) => {
                 match rank(&self.plan.supporters, &info.name) {
                     Some(r) => {
