@@ -519,6 +519,11 @@ impl Scripted {
                     if !Goldfish::does_something(obs, c) {
                         return Some(None);
                     }
+                    // A gust that sets up a Knock Out, listed or not
+                    // (does_something checked the target), before Items.
+                    if Goldfish::gusts(obs, c) {
+                        return Some(Some(80));
+                    }
                     // Below Items and Pokémon, so the hand is used before a
                     // Supporter that shuffles it away.
                     rank(&self.plan.supporters, &info.name).map(|r| self.supporter_score(obs, c, r))

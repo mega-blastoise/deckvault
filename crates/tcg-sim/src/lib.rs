@@ -9,7 +9,7 @@ pub use versus::{versus_game, VersusRecord};
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use tcg_effects::{Stage, TrainerKind, Trigger};
+use tcg_effects::{Stage, Step, TrainerKind, Trigger};
 use tcg_rules::catalog::Kind;
 use tcg_rules::{
     can_pay, Action, CardIdx, Catalog, Constraint, Coverage, Decision, Event, Game, Inst,
@@ -235,6 +235,15 @@ impl Goldfish {
                 if leaves && obs.bench(me).is_empty() {
                     return None;
                 }
+                let draws = obs
+                    .info(s.top())
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.get(n as usize))
+                    .is_some_and(|ab| Self::draws(&ab.steps));
+                if draws && Self::low_deck(obs) {
+                    return None;
+                }
                 85
             }
             Action::PlayTrainer(c) => {
@@ -308,7 +317,6 @@ impl Goldfish {
     /// effects only act on the opponent (Boss's Orders, Special Red Card,
     /// Battle Cage) don't, and healing does nothing with no damage in play.
     fn does_something(obs: &Observation, c: Inst) -> bool {
-        use tcg_effects::Step;
         let Some(def) = &obs.info(c).def else {
             return true;
         };
@@ -324,6 +332,9 @@ impl Goldfish {
             .any(|s| matches!(s, Step::MoveEnergy { to_this: false, .. }))
         {
             return Self::energy_switch_enables_attack(obs);
+        }
+        if Self::draws(&play.steps) && Self::low_deck(obs) {
+            return false;
         }
         if Self::has_opponent(obs) {
             // Gust only to Knock Out a Benched Pokémon this turn.
@@ -385,6 +396,48 @@ impl Goldfish {
                     with.push(obs.provides(e));
                     info.attacks.iter().any(|x| can_pay(&x.cost, &with))
                 }
+            })
+    }
+
+    /// Steps that draw cards without first shuffling the hand back.
+    fn draws(steps: &[Step]) -> bool {
+        let mut all = Vec::new();
+        Step::walk(steps, &mut all);
+        all.iter().any(|s| {
+            matches!(
+                s,
+                Step::Draw {
+                    who: tcg_effects::Who::You,
+                    ..
+                } | Step::DrawUntil { .. }
+            )
+        }) && !all
+            .iter()
+            .any(|s| matches!(s, Step::ShuffleHandIntoDeck { .. }))
+    }
+
+    /// In a two-player game, few enough cards left that optional draws risk
+    /// decking out. Goldfish games are too short to deck out.
+    fn low_deck(obs: &Observation) -> bool {
+        Self::has_opponent(obs) && obs.deck_len(obs.me) <= 6
+    }
+
+    /// A Trainer that switches in one of the opponent's Benched Pokémon.
+    pub(crate) fn gusts(obs: &Observation, c: Inst) -> bool {
+        obs.info(c)
+            .def
+            .as_ref()
+            .and_then(|d| d.play.as_ref())
+            .is_some_and(|p| {
+                p.steps.iter().any(|s| {
+                    matches!(
+                        s,
+                        Step::Switch {
+                            who: tcg_effects::Who::Opponent,
+                            ..
+                        }
+                    )
+                })
             })
     }
 
