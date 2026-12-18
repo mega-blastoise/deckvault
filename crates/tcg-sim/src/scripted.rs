@@ -621,6 +621,9 @@ impl Scripted {
 
 impl Player for Scripted {
     fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize> {
+        if let Some(v) = Goldfish::stack_choice(obs, d) {
+            return v;
+        }
         let want = |c: Inst| self.want(obs, c);
         match d.prompt {
             Prompt::Main => {
@@ -637,8 +640,9 @@ impl Player for Scripted {
                         }
                     }
                 }
-                vec![best.1]
+                vec![Goldfish::stack_first(obs, d, best.1)]
             }
+            Prompt::CopyAttack => vec![Goldfish::copy_attack_choice(obs, d)],
             Prompt::SetupActive => {
                 let pick = self.plan.start.iter().find_map(|n| {
                     d.options

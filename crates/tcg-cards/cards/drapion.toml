@@ -1,0 +1,13 @@
+name = "Drapion"
+text = '''
+Attack Wrack Down [Darkness,Darkness] 60:
+Attack Hazardous Tail [Darkness,Darkness,Darkness] 100: This Pokémon also does 70 damage to itself. Your opponent's Active Pokémon is now Paralyzed and Poisoned.'''
+status = "provisional"
+
+[[attacks]]
+name = "Hazardous Tail"
+steps = [
+  { damage_this = { amount = 70 } },
+  { inflict = { condition = "paralyzed", who = "opponent" } },
+  { inflict = { condition = "poisoned", who = "opponent" } },
+]

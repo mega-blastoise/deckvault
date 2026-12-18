@@ -6935,5 +6935,126 @@
 "number": "2",
 "weaknesses": [],
 "resistances": []
+},
+{
+"id": "me5-41",
+"name": "Annihilape",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 2"
+],
+"hp": 150,
+"types": [
+"Psychic"
+],
+"evolvesFrom": "Primeape",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Durable Body",
+"text": "If this Pokémon would be Knocked Out by damage from an attack, flip a coin. If heads, this Pokémon is not Knocked Out, and its remaining HP becomes 10.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Psychic",
+"Psychic"
+],
+"damage": "100",
+"name": "Ghostly Blow",
+"text": "Place 5 damage counters on 1 of your opponent's Benched Pokémon."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me5",
+"number": "41",
+"weaknesses": [
+{
+"type": "Darkness",
+"value": "×2"
+}
+],
+"resistances": [
+{
+"type": "Fighting",
+"value": "-30"
+}
+]
+},
+{
+"id": "me3-52",
+"name": "Drapion",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 140,
+"types": [
+"Darkness"
+],
+"evolvesFrom": "Skorupi",
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Darkness",
+"Darkness"
+],
+"damage": "60",
+"name": "Wrack Down",
+"text": ""
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Darkness",
+"Darkness",
+"Darkness"
+],
+"damage": "100",
+"name": "Hazardous Tail",
+"text": "This Pokémon also does 70 damage to itself. Your opponent's Active Pokémon is now Paralyzed and Poisoned."
+}
+],
+"rules": [],
+"regulationMark": "J",
+"setId": "me3",
+"number": "52",
+"weaknesses": [
+{
+"type": "Fighting",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv6pt5-63",
+"name": "Powerglass",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"At the end of your turn (after your attack), if the Pokémon this card is attached to is in the Active Spot, you may attach a Basic Energy card from your discard pile to it.",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached."
+],
+"regulationMark": "H",
+"setId": "sv6pt5",
+"number": "63",
+"weaknesses": [],
+"resistances": []
 }
 ]

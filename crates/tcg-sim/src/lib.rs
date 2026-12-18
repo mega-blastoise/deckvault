@@ -9,7 +9,7 @@ pub use versus::{versus_game, VersusRecord};
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use tcg_effects::{Continuous, Stage, Step, TrainerKind, Trigger};
+use tcg_effects::{Continuous, Dest, Stage, Step, TrainerKind, Trigger};
 use tcg_rules::catalog::Kind;
 use tcg_rules::{
     can_pay, Action, CardIdx, Catalog, Constraint, Coverage, Decision, Event, Game, Inst,
@@ -394,6 +394,10 @@ impl Goldfish {
                 if obs.info(s.top()).coverage == Coverage::Partial {
                     return None;
                 }
+                if Self::seeks(obs, s.top(), n as usize) {
+                    obs.attack_damage(s, s.top(), n as usize, false)?;
+                    return Some(10 + Self::seek_value(obs, s, obs.known_top()) / 10);
+                }
                 10 + (obs.attack_damage(s, s.top(), n as usize, false)? / 10) as i32
             }
             Action::CopiedAttack(from, n) => {
@@ -404,8 +408,245 @@ impl Goldfish {
                 }
                 10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
             }
+            // Used just before a Seek Inspiration attack (see stack_first).
+            Action::UseStadium => return None,
             Action::EndTurn => 1,
         })
+    }
+
+    /// Attack `n` of `card` is Seek Inspiration.
+    pub(crate) fn seeks(obs: &Observation, card: Inst, n: usize) -> bool {
+        let info = obs.info(card);
+        let Some(a) = info.attacks.get(n) else {
+            return false;
+        };
+        info.def.as_ref().is_some_and(|d| {
+            d.attacks
+                .iter()
+                .any(|x| x.name == a.name && matches!(x.steps.first(), Some(Step::SeekInspiration)))
+        })
+    }
+
+    /// Damage attack `n` of `card` would do if used by `s` (cost ignored),
+    /// counting spread damage to the opponent's other Pokémon.
+    fn attack_value(obs: &Observation, s: &Slot, card: Inst, n: usize) -> i32 {
+        let info = obs.info(card);
+        let Some(a) = info.attacks.get(n) else {
+            return 0;
+        };
+        let mut v = i32::from(obs.attack_damage_free(s, card, n).unwrap_or(0));
+        let opp = 1 - obs.me;
+        let steps = info
+            .def
+            .as_ref()
+            .and_then(|d| d.attacks.iter().find(|x| x.name == a.name))
+            .map(|x| x.steps.clone());
+        for st in steps.iter().flat_map(|x| x.iter()) {
+            match st {
+                Step::DamageOpponentPokemon {
+                    amount,
+                    count,
+                    benched,
+                    filter,
+                } => {
+                    let targets = obs
+                        .active(opp)
+                        .into_iter()
+                        .filter(|_| !*benched)
+                        .chain(obs.bench(opp))
+                        .filter(|t| obs.catalog().matches(obs.idx(t.top()), filter))
+                        .count();
+                    v += i32::from(*amount) * targets.min(usize::from(*count)) as i32;
+                }
+                Step::PlaceCounters { n, .. } => v += 10 * i32::from(*n),
+                Step::DamageThis { amount } => v -= i32::from(*amount) / 2,
+                _ => {}
+            }
+        }
+        v
+    }
+
+    /// The best attack a discarded `card` lends to Seek Inspiration from `s`.
+    fn copy_value(obs: &Observation, s: &Slot, card: Inst) -> i32 {
+        let info = obs.info(card);
+        if !matches!(info.kind, Kind::Pokemon { .. }) || info.rule_box {
+            return 0;
+        }
+        (0..info.attacks.len())
+            .map(|n| Self::attack_value(obs, s, card, n))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Expected damage of Seek Inspiration from `s`: the known top card's
+    /// attack, else the average over the cards not yet seen.
+    fn seek_value(obs: &Observation, s: &Slot, top: Option<Inst>) -> i32 {
+        if let Some(c) = top {
+            return Self::copy_value(obs, s, c);
+        }
+        let mut unseen: Vec<CardIdx> = obs.my_decklist().to_vec();
+        let me = obs.me;
+        let seen = obs.hand().iter().chain(obs.discard(me)).copied().chain(
+            obs.active(me)
+                .into_iter()
+                .chain(obs.bench(me))
+                .flat_map(|t| t.cards()),
+        );
+        for c in seen {
+            if let Some(i) = unseen.iter().position(|&x| x == obs.idx(c)) {
+                unseen.swap_remove(i);
+            }
+        }
+        if unseen.is_empty() {
+            return 0;
+        }
+        let total: i32 = unseen
+            .iter()
+            .map(|&ci| {
+                let info = obs.catalog().get(ci);
+                if !matches!(info.kind, Kind::Pokemon { .. }) || info.rule_box {
+                    return 0;
+                }
+                obs.hand()
+                    .iter()
+                    .chain(obs.discard(me))
+                    .find(|&&c| obs.idx(c) == ci)
+                    .map_or(
+                        info.attacks
+                            .iter()
+                            .map(|a| i32::from(a.base))
+                            .max()
+                            .unwrap_or(0),
+                        |&c| Self::copy_value(obs, s, c),
+                    )
+            })
+            .sum();
+        total / unseen.len() as i32
+    }
+
+    /// The copied attack that does the most (Seek Inspiration).
+    pub(crate) fn copy_attack_choice(obs: &Observation, d: &Decision) -> usize {
+        let (Some(s), Some(ci)) = (obs.active(obs.me), d.source) else {
+            return 0;
+        };
+        let card = obs
+            .discard(obs.me)
+            .iter()
+            .rev()
+            .copied()
+            .find(|&c| obs.idx(c) == ci);
+        let Some(card) = card else { return 0 };
+        (0..d.options.len())
+            .max_by_key(|&i| match d.options[i] {
+                Opt::Mode(n) => Self::attack_value(obs, s, card, n as usize),
+                _ => i32::MIN,
+            })
+            .unwrap_or(0)
+    }
+
+    /// Before a Seek Inspiration attack, use a Stadium that puts the best
+    /// lender from hand on top of the deck (Academy at Night).
+    pub(crate) fn stack_first(obs: &Observation, d: &Decision, chosen: usize) -> usize {
+        // A lender put on top of the deck this turn: attack before a draw or
+        // shuffle takes it away.
+        if let (Some(s), Some(top)) = (obs.active(obs.me), obs.known_top()) {
+            let seek = d.options.iter().position(|o| {
+                matches!(o, Opt::Action(Action::Attack(n)) if Self::seeks(obs, s.top(), *n as usize))
+            });
+            if let Some(i) = seek {
+                let lent = Self::copy_value(obs, s, top);
+                let best_other = (0..obs.info(s.top()).attacks.len())
+                    .filter(|&n| !Self::seeks(obs, s.top(), n))
+                    .filter_map(|n| obs.attack_damage(s, s.top(), n, false))
+                    .max()
+                    .unwrap_or(0);
+                if lent > i32::from(best_other) {
+                    return i;
+                }
+            }
+        }
+        let Some(Opt::Action(Action::Attack(n))) = d.options.get(chosen) else {
+            return chosen;
+        };
+        let Some(s) = obs.active(obs.me) else {
+            return chosen;
+        };
+        if !Self::seeks(obs, s.top(), *n as usize) {
+            return chosen;
+        }
+        let Some(i) = d
+            .options
+            .iter()
+            .position(|o| matches!(o, Opt::Action(Action::UseStadium)))
+        else {
+            return chosen;
+        };
+        let now = Self::seek_value(obs, s, obs.known_top());
+        let best_in_hand = obs
+            .hand()
+            .iter()
+            .map(|&c| Self::copy_value(obs, s, c))
+            .max()
+            .unwrap_or(0);
+        if best_in_hand > now && Self::stadium_stacks(obs) {
+            i
+        } else {
+            chosen
+        }
+    }
+
+    fn stadium_stacks(obs: &Observation) -> bool {
+        obs.stadium().is_some_and(|st| {
+            obs.info(st).def.as_ref().is_some_and(|d| {
+                d.abilities
+                    .iter()
+                    .any(|a| a.steps.iter().any(Self::to_deck_top))
+            })
+        })
+    }
+
+    fn to_deck_top(st: &Step) -> bool {
+        matches!(
+            st,
+            Step::Search {
+                to: Dest::DeckTop,
+                ..
+            } | Step::MoveSelection {
+                to: Dest::DeckTop,
+                ..
+            }
+        )
+    }
+
+    /// Cards chosen to go on top of the deck while a Pokémon with Seek
+    /// Inspiration is in play: the best lenders first (the first chosen is
+    /// the top card).
+    pub(crate) fn stack_choice(obs: &Observation, d: &Decision) -> Option<Vec<usize>> {
+        if !matches!(
+            d.prompt,
+            Prompt::Search | Prompt::Pick | Prompt::MoveSelection
+        ) {
+            return None;
+        }
+        let src = obs.catalog().get(d.source?).def.as_ref()?;
+        let stacks = src
+            .play
+            .iter()
+            .flat_map(|p| p.steps.iter())
+            .chain(src.abilities.iter().flat_map(|a| a.steps.iter()))
+            .any(Self::to_deck_top);
+        if !stacks {
+            return None;
+        }
+        let me = obs.me;
+        let seeker =
+            obs.active(me).into_iter().chain(obs.bench(me)).find(|t| {
+                (0..obs.info(t.top()).attacks.len()).any(|n| Self::seeks(obs, t.top(), n))
+            })?;
+        let k = d.max.max(d.min).min(d.options.len());
+        Some(Self::top_k_by(obs, d, k, true, &|c| {
+            Self::copy_value(obs, seeker, c) * 10 + Self::want(obs, c).clamp(-9, 9)
+        }))
     }
 
     /// The Active Pokémon's best damage this turn, counting the Energy
@@ -703,6 +944,9 @@ impl Goldfish {
 
 impl Player for Goldfish {
     fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize> {
+        if let Some(v) = Self::stack_choice(obs, d) {
+            return v;
+        }
         match d.prompt {
             Prompt::Main => {
                 let mut best = (i32::MIN, 0);
@@ -715,8 +959,9 @@ impl Player for Goldfish {
                         }
                     }
                 }
-                vec![best.1]
+                vec![Self::stack_first(obs, d, best.1)]
             }
+            Prompt::CopyAttack => vec![Self::copy_attack_choice(obs, d)],
             Prompt::SetupActive => {
                 // Start with the Basic we least want on the Bench: no line, no Ability, cheap retreat.
                 let mut idx: Vec<(i32, usize)> = d
@@ -1042,6 +1287,7 @@ fn describe(g: &Game, o: &Opt) -> String {
             Action::AttachEnergy(c, s) => format!("attach {} to {}", card(c), slot(s)),
             Action::UseAbility(s, n) => format!("use ability {n} of {}", slot(s)),
             Action::UseHandAbility(c, n) => format!("use ability {n} of {} in hand", card(c)),
+            Action::UseStadium => "use the Stadium".into(),
             Action::Retreat(s) => format!("retreat into {}", slot(s)),
             Action::Attack(n) => {
                 let a = g.players[0].active.as_ref().map(|s| s.top());

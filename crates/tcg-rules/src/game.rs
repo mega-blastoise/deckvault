@@ -31,6 +31,8 @@ pub enum Action {
     UseAbility(SlotId, u8),
     /// Use an Ability of a card in your hand (Excited Dive).
     UseHandAbility(Inst, u8),
+    /// The Stadium in play's once-per-turn action (Academy at Night).
+    UseStadium,
     Retreat(SlotId),
     Attack(u8),
     /// Use attack `n` of a Benched Pokémon (Mew ex's Memory Helix).
@@ -84,6 +86,8 @@ pub enum Prompt {
     /// Whether to shuffle Energy into the deck for an extra effect.
     ShuffleEnergy,
     Mode,
+    /// Which attack of a discarded Pokémon to use (Seek Inspiration).
+    CopyAttack,
     UseTriggered,
     RetreatEnergy,
 }
@@ -206,9 +210,21 @@ enum Cont {
     NewActive(u8),
     Main,
     Step(StepState),
-    Triggered { slot: SlotId, ability: u8 },
-    Mode { inst: Inst },
-    RetreatEnergy { to: SlotId },
+    Triggered {
+        slot: SlotId,
+        ability: u8,
+    },
+    Mode {
+        inst: Inst,
+    },
+    RetreatEnergy {
+        to: SlotId,
+    },
+    /// Seek Inspiration: which attack of the discarded card to use.
+    SeekInspiration {
+        slot: SlotId,
+        card: Inst,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -268,6 +284,8 @@ pub struct Game {
     attacks_this_turn: u8,
     /// Festival Lead: the current player may attack once more.
     second_attack: bool,
+    /// Boomerang Energy discarded by the current attack: (player, slot, card).
+    boomerang: Vec<(u8, SlotId, Inst)>,
     decklists: [Vec<CardIdx>; 2],
     /// An attack finished: end the turn once new Active Pokémon are chosen.
     end_turn_pending: bool,
@@ -361,6 +379,7 @@ impl Game {
             actions_this_turn: 0,
             attacks_this_turn: 0,
             second_attack: false,
+            boomerang: Vec::new(),
             decklists: decks,
             end_turn_pending: false,
             next_turn_pending: false,
@@ -417,6 +436,7 @@ impl Game {
             actions_this_turn: 0,
             attacks_this_turn: 0,
             second_attack: false,
+            boomerang: Vec::new(),
             decklists,
             end_turn_pending: false,
             next_turn_pending: false,
@@ -664,6 +684,7 @@ impl Game {
         pl.turns_taken += 1;
         pl.supporter_played = false;
         pl.stadium_played = false;
+        pl.stadium_used = false;
         pl.energy_attached = false;
         pl.retreated = false;
         pl.groups_used.clear();
@@ -691,9 +712,32 @@ impl Game {
             self.outcome = Some(Outcome::Stopped);
             return;
         }
+        self.powerglass(p);
         self.checkup();
         if self.outcome.is_none() {
             self.next_turn_pending = true;
+        }
+    }
+
+    /// Powerglass: at the end of your turn, the Active Pokémon holding it
+    /// takes a Basic Energy card from the discard pile (always worth it).
+    fn powerglass(&mut self, p: u8) {
+        let Some(a) = self.players[p as usize].active.as_ref() else {
+            return;
+        };
+        if !self.has_continuous(a, |c| matches!(c, Continuous::EndOfTurnAttachFromDiscard)) {
+            return;
+        }
+        let id = a.id;
+        let pick = self.players[p as usize]
+            .discard
+            .iter()
+            .copied()
+            .find(|&e| matches!(self.info(e).kind, Kind::Energy { basic: true }));
+        if let Some(e) = pick {
+            let pl = &mut self.players[p as usize];
+            pl.discard.retain(|&x| x != e);
+            pl.slot_mut(id).unwrap().energy.push(e);
         }
     }
 
@@ -873,6 +917,27 @@ impl Game {
                         && self.cost_payable(&ctx, &a.cost)
                     {
                         out.push(Action::UseAbility(s.id, n as u8));
+                    }
+                }
+            }
+        }
+        if let Some(st) = self.stadium {
+            if !pl.stadium_used {
+                if let Some(a) = self
+                    .info(st)
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.iter().find(|a| a.trigger == Trigger::Activated))
+                {
+                    let ctx = Ctx {
+                        player: p,
+                        source: Some(self.idx(st)),
+                        ..Default::default()
+                    };
+                    if a.requires.iter().all(|c| self.eval(&ctx, c))
+                        && self.first_step_possible(p, &a.steps)
+                    {
+                        out.push(Action::UseStadium);
                     }
                 }
             }
@@ -1231,6 +1296,13 @@ impl Game {
                     self.use_ability(p, slot, ability);
                 }
             }
+            Cont::SeekInspiration { slot, card } => {
+                let Opt::Mode(m) = chosen[0] else {
+                    unreachable!()
+                };
+                let p = self.current;
+                self.start_attack(p, slot, card, m);
+            }
             Cont::Mode { inst } => {
                 let Opt::Mode(m) = chosen[0] else {
                     unreachable!()
@@ -1318,6 +1390,23 @@ impl Game {
                 }
             }
             Action::UseAbility(slot, n) => self.use_ability(p, slot, n),
+            Action::UseStadium => {
+                let st = self.stadium.expect("stadium in play");
+                let a = self
+                    .info(st)
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.iter().find(|a| a.trigger == Trigger::Activated))
+                    .expect("stadium action")
+                    .clone();
+                self.players[p as usize].stadium_used = true;
+                let ctx = Ctx {
+                    player: p,
+                    source: Some(self.idx(st)),
+                    ..Default::default()
+                };
+                self.push_effect(a.steps.clone(), ctx, Done::Nothing);
+            }
             Action::UseHandAbility(card, n) => {
                 let a = self
                     .cat
@@ -1407,6 +1496,9 @@ impl Game {
 
     /// Attack `n` of card `top`, used by Pokémon `slot`.
     fn start_attack(&mut self, p: u8, slot: SlotId, top: Inst, n: u8) {
+        if self.seek_inspiration(p, slot, top, n) {
+            return;
+        }
         {
             {
                 let info = self.info(top);
@@ -1437,6 +1529,83 @@ impl Game {
                 );
             }
         }
+    }
+
+    /// Seek Inspiration (rulebook: "use it as this attack"): discard the top
+    /// card of the deck; a Pokémon without a Rule Box lends 1 of its attacks,
+    /// cost ignored. Returns false when attack `n` isn't Seek Inspiration.
+    fn seek_inspiration(&mut self, p: u8, slot: SlotId, top: Inst, n: u8) -> bool {
+        let info = self.info(top);
+        let atk = &info.attacks[n as usize];
+        let seeks = info.def.as_ref().is_some_and(|d| {
+            d.attacks.iter().any(|x| {
+                x.name == atk.name && matches!(x.steps.first(), Some(Step::SeekInspiration))
+            })
+        });
+        if !seeks {
+            return false;
+        }
+        let card = self.idx(top);
+        let Some(c) = self.players[p as usize].deck.pop() else {
+            self.push_effect(
+                Arc::from(Vec::new()),
+                Ctx {
+                    player: p,
+                    this: Some(slot),
+                    is_attack: true,
+                    ..Default::default()
+                },
+                Done::Attack {
+                    slot,
+                    card,
+                    attack: n,
+                },
+            );
+            return true;
+        };
+        self.players[p as usize].discard.push(c);
+        self.log.push(Event::DiscardedTop {
+            player: p,
+            card: self.idx(c),
+        });
+        let ci = self.info(c);
+        let lends =
+            matches!(ci.kind, Kind::Pokemon { .. }) && !ci.rule_box && !ci.attacks.is_empty();
+        if !lends {
+            self.push_effect(
+                Arc::from(Vec::new()),
+                Ctx {
+                    player: p,
+                    this: Some(slot),
+                    is_attack: true,
+                    ..Default::default()
+                },
+                Done::Attack {
+                    slot,
+                    card,
+                    attack: n,
+                },
+            );
+            return true;
+        }
+        if ci.attacks.len() == 1 {
+            self.start_attack(p, slot, c, 0);
+            return true;
+        }
+        let options = (0..ci.attacks.len()).map(|i| Opt::Mode(i as u8)).collect();
+        self.ask(
+            Decision {
+                actor: p,
+                prompt: Prompt::CopyAttack,
+                options,
+                min: 1,
+                max: 1,
+                constraint: Constraint::None,
+                source: Some(self.idx(c)),
+            },
+            Cont::SeekInspiration { slot, card: c },
+        );
+        true
     }
 
     fn finish_retreat(&mut self, p: u8, to: SlotId) {
@@ -1778,6 +1947,13 @@ impl Game {
                 }
             }
             Done::Attack { slot, card, attack } => {
+                for (q, s, e) in std::mem::take(&mut self.boomerang) {
+                    let pl = &mut self.players[q as usize];
+                    if pl.slot(s).is_some() && pl.discard.contains(&e) {
+                        pl.discard.retain(|&x| x != e);
+                        pl.slot_mut(s).unwrap().energy.push(e);
+                    }
+                }
                 self.log.push(Event::Attacked {
                     player: ctx.player,
                     slot,
@@ -1864,6 +2040,8 @@ impl Game {
         }
         let full_hp = def.damage == 0;
         let survives = self.has_continuous(def, |c| matches!(c, Continuous::SurviveAtFullHp));
+        let durable = self.has_continuous(def, |c| matches!(c, Continuous::SurviveOnHeads));
+        let def_left = i32::from(self.max_hp(def)) - i32::from(def.damage);
         let def_hp = self.max_hp(def);
         // Step 2: effects on the attacking Pokémon that add damage to the
         // opponent's Active Pokémon.
@@ -1988,6 +2166,9 @@ impl Game {
         // Resolute Heart: survive at 10 HP from full HP.
         if survives && full_hp && d >= i32::from(def_hp) {
             d = i32::from(def_hp) - 10;
+        }
+        if durable && d >= def_left && def_left > 10 && self.flip(o as u8) {
+            d = def_left - 10;
         }
         self.place_damage(o as u8, target, d as u16);
     }
@@ -2357,7 +2538,11 @@ impl Game {
                 self.ctxs[c].selection.extend_from_slice(cards);
             }
             // The deck's top is its end: the first card chosen goes on top.
-            Dest::DeckTop => self.players[p as usize].deck.extend(cards.iter().rev()),
+            Dest::DeckTop => {
+                let pl = &mut self.players[p as usize];
+                pl.deck.extend(cards.iter().rev());
+                pl.stacked_top = cards.first().copied();
+            }
         }
         self.ctxs[c].last_moved = cards.len();
     }
@@ -2371,6 +2556,24 @@ impl Game {
     }
 
     /// Discard Energy cards attached to player `p`'s Pokémon `id`.
+    /// Boomerang Energy among `energy`, discarded from the attacking
+    /// Pokémon by its own attack, comes back after the attack.
+    fn note_boomerang(&mut self, p: u8, id: SlotId, energy: &[Inst], is_attack: bool) {
+        if !is_attack {
+            return;
+        }
+        for &e in energy {
+            let returns = self.info(e).def.as_ref().is_some_and(|d| {
+                d.continuous
+                    .iter()
+                    .any(|c| matches!(c, Continuous::ReturnAfterAttack))
+            });
+            if returns {
+                self.boomerang.push((p, id, e));
+            }
+        }
+    }
+
     fn discard_attached(&mut self, p: u8, id: SlotId, energy: &[Inst]) {
         let pl = &mut self.players[p as usize];
         if let Some(s) = pl.slot_mut(id) {
@@ -2663,6 +2866,12 @@ impl Game {
             Target::YourStage2 => pl
                 .slots()
                 .filter(|s| self.info(s.top()).stage() == Some(Stage::Stage2))
+                .map(|s| s.id)
+                .collect(),
+            Target::YourBenchedPsychic => pl
+                .bench
+                .iter()
+                .filter(|s| self.info(s.top()).ptype == Some(EnergyType::Psychic))
                 .map(|s| s.id)
                 .collect(),
             Target::YourBenchedColorless => pl
@@ -3232,6 +3441,8 @@ impl Game {
                     StepState::default(),
                 )
             }
+            // Resolved when the attack starts (see seek_inspiration).
+            Step::SeekInspiration => Flow::Next,
             Step::KnockOutThis => {
                 if let Some(id) = ctx.this {
                     let hp = self.players[p as usize].slot(id).map(|s| self.max_hp(s));
@@ -3372,6 +3583,7 @@ impl Game {
                     .unwrap_or_default();
                 let k = usize::from(*n).min(energy.len());
                 if k == energy.len() {
+                    self.note_boomerang(p, id, &energy, ctx.is_attack);
                     self.discard_attached(p, id, &energy);
                     if *to_hand {
                         self.return_discarded_to_hand(p, &energy);
@@ -3701,6 +3913,8 @@ impl Game {
             }
             Step::DiscardThisEnergy { to_hand, .. } => {
                 if let Some(id) = self.ctxs[c].this {
+                    let is_attack = self.ctxs[c].is_attack;
+                    self.note_boomerang(p, id, &cards, is_attack);
                     self.discard_attached(p, id, &cards);
                     if *to_hand {
                         self.return_discarded_to_hand(p, &cards);
@@ -4116,9 +4330,32 @@ impl<'a> Observation<'a> {
         n: usize,
         assume_moved_to_active: bool,
     ) -> Option<u16> {
+        self.attack_damage_inner(s, card, n, assume_moved_to_active, true)
+    }
+
+    /// Like `attack_damage`, ignoring the attack's cost (an attack used as
+    /// another attack, such as by Seek Inspiration).
+    pub fn attack_damage_free(&self, s: &Slot, card: Inst, n: usize) -> Option<u16> {
+        self.attack_damage_inner(s, card, n, false, false)
+    }
+
+    /// The top card of your deck, if you put it there yourself.
+    pub fn known_top(&self) -> Option<Inst> {
+        let pl = &self.g.players[self.me as usize];
+        pl.stacked_top.filter(|&c| pl.deck.last() == Some(&c))
+    }
+
+    fn attack_damage_inner(
+        &self,
+        s: &Slot,
+        card: Inst,
+        n: usize,
+        assume_moved_to_active: bool,
+        check_cost: bool,
+    ) -> Option<u16> {
         let info = self.g.info(card);
         let a = info.attacks.get(n)?;
-        if !can_pay(&a.cost, &self.g.provided(s)) {
+        if check_cost && !can_pay(&a.cost, &self.g.provided(s)) {
             return None;
         }
         let mut dmg = a.base;

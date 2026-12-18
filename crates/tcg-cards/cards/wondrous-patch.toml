@@ -1,0 +1,7 @@
+name = "Wondrous Patch"
+text = '''
+Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic Pokémon.'''
+status = "provisional"
+
+[play]
+steps = [{ attach = { from = "discard", filter = { basic_energy = true, energy_type = "psychic" }, max = 1, to = "your_benched_psychic" } }]

@@ -1,0 +1,11 @@
+name = "Metagross"
+text = '''
+Attack Bounce Back [Metal] 60: Switch out your opponent's Active Pokémon to the Bench. (Your opponent chooses the new Active Pokémon.)
+Attack Metallic Hammer [Metal,Metal,Metal,Colorless] 150+: You may discard 3 Metal Energy from this Pokémon and have this attack do 150 more damage.'''
+status = "provisional"
+notes = ["Metallic Hammer does its base 150: the optional discard of 3 Metal Energy for 150 more is not modelled. In the Slowking list it is only used through Seek Inspiration, with no Metal Energy attached."]
+
+[[attacks]]
+name = "Bounce Back"
+steps = [{ switch = { who = "opponent", they_choose = true } }]
+

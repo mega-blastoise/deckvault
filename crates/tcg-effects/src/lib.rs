@@ -124,6 +124,15 @@ pub enum Continuous {
     /// Resolute Heart: with full HP, damage from an attack that would Knock
     /// this Pokémon Out leaves it at 10 HP instead.
     SurviveAtFullHp,
+    /// Durable Body: damage from an attack that would Knock this Pokémon
+    /// Out flips a coin; on heads it survives with 10 HP.
+    SurviveOnHeads,
+    /// Powerglass: at the end of your turn, if the holder is Active, you may
+    /// attach a Basic Energy card from your discard pile to it.
+    EndOfTurnAttachFromDiscard,
+    /// Boomerang Energy: discarded by an effect of an attack of the Pokémon
+    /// it's attached to, it is attached again after attacking.
+    ReturnAfterAttack,
     /// Skyliner: your Basic Pokémon in play have no Retreat Cost.
     NoRetreatForYourBasics,
     /// Wild Growth: each Basic `energy_type` Energy attached to your
@@ -608,6 +617,10 @@ pub enum Step {
     Escape {
         id: String,
     },
+    /// Seek Inspiration: discard the top card of your deck; if it's a
+    /// Pokémon without a Rule Box, use 1 of its attacks as this attack. Must
+    /// be the attack's only step; the engine resolves it when the attack starts.
+    SeekInspiration,
     /// Text not yet implemented. Running it stops the game as unsupported,
     /// and the card counts as partial in coverage, never as blank.
     Todo {
@@ -919,6 +932,7 @@ pub enum Target {
     YourBenchedEthans,
     /// One of your Benched Colorless Pokémon.
     YourBenchedColorless,
+    YourBenchedPsychic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

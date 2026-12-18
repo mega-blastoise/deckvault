@@ -85,6 +85,11 @@ pub struct Player {
     pub mulligans: u8,
     pub supporter_played: bool,
     pub stadium_played: bool,
+    /// Used the Stadium in play's once-per-turn action (Academy at Night).
+    pub stadium_used: bool,
+    /// The card this player last put on top of their deck by an effect;
+    /// they know it while it's still the top card.
+    pub stacked_top: Option<Inst>,
     pub energy_attached: bool,
     pub retreated: bool,
     /// Ability limit groups used this turn ("can't use more than 1 X Ability each turn").
@@ -119,6 +124,11 @@ impl Player {
 /// instead of keeping one-off flags (DESIGN.md §4.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
+    /// The top card of a deck was discarded (Seek Inspiration).
+    DiscardedTop {
+        player: u8,
+        card: CardIdx,
+    },
     TurnStarted {
         player: u8,
         turn: u16,

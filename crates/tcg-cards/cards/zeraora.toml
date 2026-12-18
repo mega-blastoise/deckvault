@@ -1,0 +1,12 @@
+name = "Zeraora"
+text = '''
+Attack Scratch [Colorless] 20:
+Attack Thunder Raid [Lightning,Lightning,Lightning] : Discard all Energy from this Pokémon, and this attack does 210 damage to 1 of your opponent's Benched Pokémon ex. (Don't apply Weakness and Resistance for Benched Pokémon.)'''
+status = "provisional"
+
+[[attacks]]
+name = "Thunder Raid"
+steps = [
+  { discard_this_energy = { n = 255 } },
+  { damage_opponent_pokemon = { amount = 210, benched = true, filter = { ex = true } } },
+]

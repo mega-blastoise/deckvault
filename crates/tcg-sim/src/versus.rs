@@ -199,6 +199,10 @@ fn describe(g: &Game, actor: u8, o: &Opt) -> String {
             Action::AttachTool(c, s) | Action::AttachEnergy(c, s) => {
                 format!("attach {} to {}", card(c), slot(s))
             }
+            Action::UseStadium => format!(
+                "use {}",
+                g.stadium.map_or("?".into(), |st| g.info(st).name.clone())
+            ),
             Action::UseHandAbility(c, n) => {
                 let ab = g
                     .info(c)
