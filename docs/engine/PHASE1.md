@@ -74,3 +74,81 @@ Tests: 89, all passing.
 - A scripted player that follows a deck plan. The generic goldfish heuristic
   rarely sets up Mew ex or the move to the Active Spot that Gale Thrust
   needs.
+
+## Batch 2: scripted player
+
+The scripted player (tier 1 in DESIGN.md §4.5) follows a deck plan the player
+writes, and falls back to the goldfish heuristics wherever the plan says
+nothing.
+
+### Plan format
+
+A TOML file. Lists are in priority order, and every name must be a card in
+the deck, so typos are errors.
+
+| Key          | Meaning                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`      | Basics to start in the Active Spot. Without one, the player starts the plan Pokémon with the lowest Retreat Cost.                              |
+| `bench`      | Pokémon to have in play, with counts. An evolved Pokémon still counts as its earlier stages. Unlisted Pokémon are never benched.               |
+| `evolve`     | Evolutions to make. Unlisted ones are never made.                                                                                              |
+| `energy_to`  | Pokémon that get Energy. A name covers what it evolves from. The player also puts Energy on the Active to pay a retreat into a ready attacker. |
+| `reserve`    | Energy cards limited to certain Pokémon.                                                                                                       |
+| `tools`      | Which Pokémon each Tool goes on.                                                                                                               |
+| `supporters` | Supporters to play. Unlisted ones are never played.                                                                                            |
+| `never`      | Cards never played or searched for.                                                                                                            |
+
+### Running it
+
+```sh
+goldfish --deck list.txt --plan plan.toml \
+  --goal "damage:230" \
+  --goal "board:Mega Lopunny ex with 1 energy & Dunsparce>=2"
+goldfish --deck list.txt --plan plan.toml --trace 7   # every decision of game 7
+```
+
+Goal kinds:
+
+- `in_play:NAME`: NAME was in play at some point by the turn.
+- `damage:N`: an attack did at least N damage.
+- `ability:NAME`: you used the Ability.
+- `board:...`: requirements on your board, checked at your last decision of
+  each turn rather than accumulated.
+- `prized:NAME>=N`: at least N copies of NAME are among your Prize cards.
+
+A `board:` goal checks your board at your last decision of each turn.
+`--trace` prints the board, the hand and the choice for every decision in
+one game, so you can check the player follows your plan.
+
+### Fixes found by tracing games
+
+- **Attack choice** compared printed damage, so a Pokémon that had just moved
+  to the Active Spot used Spiky Hopper (160) over Gale Thrust (230). It now
+  compares actual damage. The damage estimate also applied the "moved to the
+  Active Spot this turn" bonus only hypothetically, never when the Pokémon
+  had actually moved.
+- **Goldfish player:** it now plays a Stadium when one of the deck's attacks
+  needs a Stadium in play (Fan Rotom's Assault Landing). Batch 1 had it never
+  play Battle Cage.
+- **Scripted player:**
+  - searches count cards already picked (Fan Call took three Dunsparce for a
+    plan wanting two);
+  - Energy is attached after evolving, Items and Supporters, so it lands on
+    the Pokémon the turn ends up needing.
+
+Plan rules added while reviewing a real plan with its player:
+
+- `avoid_start`: Basics never to start in the Active Spot unless there is no
+  other.
+- a `pivot` Tool target: the Active Pokémon when it has a Retreat Cost and
+  isn't the main attacker.
+- `first_turn_attack`: an attack on turn 1 going second, only when a Stadium,
+  named cards and spare Energy are in hand.
+- Supporter choice between a search Supporter and a draw Supporter. A search
+  Supporter takes the evolution that no Item in hand can find.
+
+Prize math can't be measured without an opponent, which is Phase 2. A
+goldfish game can still report damage thresholds that stand in for
+knockouts, and which cards are prized.
+
+25 tests cover the plan rules and these fixes. A mutation check of three of
+the fixes caught all three.

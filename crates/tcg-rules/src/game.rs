@@ -1203,6 +1203,7 @@ impl Game {
         self.log.push(Event::UsedAbility {
             player: p,
             slot,
+            card: self.idx(top),
             ability: n,
         });
         let ctx = Ctx {
@@ -2268,6 +2269,10 @@ impl<'a> Observation<'a> {
     pub fn idx(&self, c: Inst) -> CardIdx {
         self.g.idx(c)
     }
+    /// The Stadium in play, if any.
+    pub fn stadium(&self) -> Option<Inst> {
+        self.g.stadium
+    }
     pub fn catalog(&self) -> &'a Catalog {
         &self.g.cat
     }
@@ -2294,6 +2299,10 @@ impl<'a> Observation<'a> {
     }
     pub fn turn(&self) -> u16 {
         self.g.turn
+    }
+    /// Whether you went first.
+    pub fn going_first(&self) -> bool {
+        self.g.first == self.me
     }
     pub fn turns_taken(&self) -> u16 {
         self.g.players[self.me as usize].turns_taken
@@ -2378,7 +2387,9 @@ impl<'a> Observation<'a> {
                 Step::AddDamage { amount, cond } => {
                     let ok = match cond {
                         None => true,
-                        Some(Cond::ThisMovedToActiveThisTurn) => assume_moved_to_active,
+                        Some(k @ Cond::ThisMovedToActiveThisTurn) => {
+                            assume_moved_to_active || self.g.eval(&ctx, k)
+                        }
                         Some(k) => self.g.eval(&ctx, k),
                     };
                     if ok {

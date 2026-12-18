@@ -1,14 +1,73 @@
 //! Goldfish setup simulation (DESIGN.md §4.6, `simulate_setup`).
 //!
-//! goldfish --deck <file> [--db <tcg-data sqlite>] [--n 10000] [--turns 3] [--seed 1]
-//!          [--goal "in_play:Mega Lopunny ex"] [--goal "damage:230"]
+//! goldfish --deck <file> [--plan <file>] [--db <tcg-data sqlite>] [--n 10000]
+//!          [--turns 3] [--seed 1] [--goal ...]...
 //!
 //! The deck file has "quantity tcg-data-id" lines. Without --db, cards come
-//! from the bundled fixtures.
+//! from the bundled fixtures. With --plan, a scripted player follows the deck
+//! plan (see `Plan`); without it, the generic goldfish player plays.
+//!
+//! Goals, each reported by turn:
+//! - `in_play:NAME`: NAME was in play at some point.
+//! - `damage:N`: an attack did at least N damage.
+//! - `ability:NAME`: you used the Ability NAME.
+//! - `prized:NAME>=N`: at least N copies of NAME are among your Prize cards
+//!   (the same on every turn; `>=N` defaults to 1).
+//! - `board:REQ & REQ ...`: at your last decision of the turn, the board met
+//!   every requirement. A requirement is `NAME`, optionally `>=COUNT`
+//!   (default 1), optionally `with N energy`. A Pokémon counts for NAME if
+//!   NAME is anywhere in its evolution stack, so `Dunsparce>=2` counts
+//!   evolved Dunsparce too.
 use std::sync::Arc;
 use std::time::Instant;
 use tcg_rules::{Catalog, Coverage};
-use tcg_sim::{coverage, goldfish_game, GameRecord, Goldfish};
+use tcg_sim::{
+    coverage, goldfish_game, goldfish_trace, GameRecord, Goldfish, Plan, Player, Scripted,
+};
+
+/// One `board:` requirement.
+struct Req {
+    name: String,
+    count: usize,
+    energy: u8,
+}
+
+fn parse_board(spec: &str) -> Vec<Req> {
+    spec.split('&')
+        .map(|r| {
+            let r = r.trim();
+            let (r, energy) = match r.split_once(" with ") {
+                Some((a, b)) => (
+                    a.trim(),
+                    b.trim_end_matches("energy")
+                        .trim()
+                        .parse()
+                        .expect("`with N energy`"),
+                ),
+                None => (r, 0),
+            };
+            let (name, count) = match r.split_once(">=") {
+                Some((a, b)) => (a.trim(), b.trim().parse().expect(">=COUNT")),
+                None => (r, 1),
+            };
+            Req {
+                name: name.to_string(),
+                count,
+                energy,
+            }
+        })
+        .collect()
+}
+
+fn board_met(cat: &Catalog, board: &[(Vec<tcg_rules::CardIdx>, u8)], reqs: &[Req]) -> bool {
+    reqs.iter().all(|q| {
+        board
+            .iter()
+            .filter(|(stack, e)| *e >= q.energy && stack.iter().any(|&c| cat.get(c).name == q.name))
+            .count()
+            >= q.count
+    })
+}
 
 fn arg(args: &[String], k: &str) -> Option<String> {
     args.iter()
@@ -70,6 +129,40 @@ fn main() {
         .collect();
     assert_eq!(deck.len(), 60, "deck has {} cards", deck.len());
 
+    let plan = arg(&args, "--plan").map(|p| {
+        let plan = Plan::parse(&std::fs::read_to_string(&p).expect("plan file")).expect("plan");
+        plan.check(&cat, &deck).expect("plan");
+        plan
+    });
+    match &plan {
+        Some(p) => println!("Player: scripted, plan \"{}\"\n", p.name),
+        None => println!("Player: generic goldfish heuristic (no --plan)\n"),
+    }
+
+    // --trace N: print every decision of game N going first, then exit.
+    if let Some(i) = arg(&args, "--trace") {
+        let i: u64 = i.parse().expect("--trace N");
+        let mut player: Box<dyn Player> = match &plan {
+            Some(p) => Box::new(Scripted::new(p.clone())),
+            None => Box::new(Goldfish),
+        };
+        let first = arg(&args, "--second").is_none() && !args.iter().any(|a| a == "--second");
+        let (rec, lines) = goldfish_trace(
+            &cat,
+            &deck,
+            first,
+            seed.wrapping_mul(1_000_003).wrapping_add(i),
+            turns,
+            player.as_mut(),
+        )
+        .unwrap();
+        for l in lines {
+            println!("{l}");
+        }
+        println!("attacks (turn, damage): {:?}", rec.attacks);
+        return;
+    }
+
     let cov = coverage(&cat, &deck);
     println!("Coverage ({} distinct):", cov.len());
     for (name, level, q) in &cov {
@@ -95,12 +188,18 @@ fn main() {
         println!("  Trainers without a definition are never played; Pokémon without one are played without");
         println!("  their Ability and attack effects. Results may understate the deck.");
     }
-    println!("  The goldfish player's sequencing is a generic heuristic, not your deck plan.\n");
+    if plan.is_none() {
+        println!("  The goldfish player's sequencing is a generic heuristic, not your deck plan.");
+    }
+    println!();
 
     for first in [true, false] {
         let t0 = Instant::now();
         let mut recs: Vec<GameRecord> = Vec::with_capacity(n);
-        let mut player = Goldfish;
+        let mut player: Box<dyn Player> = match &plan {
+            Some(p) => Box::new(Scripted::new(p.clone())),
+            None => Box::new(Goldfish),
+        };
         for i in 0..n {
             recs.push(
                 goldfish_game(
@@ -109,7 +208,7 @@ fn main() {
                     first,
                     seed.wrapping_mul(1_000_003).wrapping_add(i as u64),
                     turns,
-                    &mut player,
+                    player.as_mut(),
                     false,
                 )
                 .unwrap(),
@@ -139,6 +238,19 @@ fn main() {
                             .attacks
                             .iter()
                             .any(|&(at, d)| at <= t && d >= val.parse::<u16>().unwrap()),
+                        "ability" => r.ability_by.get(val).is_some_and(|&x| x <= t),
+                        "prized" => {
+                            let (name, n) = val.split_once(">=").unwrap_or((val, "1"));
+                            r.prized
+                                .iter()
+                                .filter(|&&c| cat.get(c).name == name.trim())
+                                .count()
+                                >= n.trim().parse::<usize>().expect("prized:NAME>=N")
+                        }
+                        "board" => r
+                            .boards
+                            .get(t as usize - 1)
+                            .is_some_and(|b| board_met(&cat, b, &parse_board(val))),
                         _ => panic!("unknown goal {kind}"),
                     })
                     .count();

@@ -374,9 +374,11 @@ dependencies = [
 name = "tcg-sim"
 version = "0.0.1"
 dependencies = [
+ "serde",
  "tcg-cards",
  "tcg-effects",
  "tcg-rules",
+ "toml",
 ]
 
 [[package]]

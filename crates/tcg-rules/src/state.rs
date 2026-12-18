@@ -120,6 +120,8 @@ pub enum Event {
     UsedAbility {
         player: u8,
         slot: SlotId,
+        /// The Pokémon whose Ability it is.
+        card: CardIdx,
         ability: u8,
     },
     /// A Pokémon moved from the Bench to the Active Spot.
