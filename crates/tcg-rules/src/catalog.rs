@@ -110,6 +110,7 @@ pub struct CardInfo {
     pub mega: bool,
     /// Tera Pokémon: no attack damage while on the Bench.
     pub tera: bool,
+    pub ace_spec: bool,
     /// Prize cards the opponent takes when this Pokémon is Knocked Out.
     pub prize_value: u8,
     /// Weakness (×2) to this type.
@@ -319,6 +320,7 @@ impl Catalog {
             ex: has("ex"),
             mega: has("MEGA"),
             tera: has("Tera"),
+            ace_spec: has("ACE SPEC"),
             // Rulebook: Mega Evolution Pokémon ex, VMAX, TAG TEAM and V-UNION
             // give up 3; ex, EX, GX, V and VSTAR give up 2.
             prize_value: if (has("MEGA") && has("ex"))

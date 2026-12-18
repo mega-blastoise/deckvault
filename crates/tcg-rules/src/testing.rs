@@ -164,6 +164,12 @@ impl Board {
         }
         self
     }
+    /// Put a Pokémon with Energy attached on the opponent's Bench.
+    pub fn opponent_bench_energy(mut self, id: &str, energy: &[&str]) -> Self {
+        let s = self.slot_for(1, id, energy);
+        self.opponent.bench.push(s);
+        self
+    }
     /// Give the opponent `n` Prize cards.
     pub fn opponent_prizes(mut self, n: usize) -> Self {
         for _ in 0..n {

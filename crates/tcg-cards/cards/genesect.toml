@@ -3,4 +3,4 @@ text = '''
 Ability ACE Nullifier: If this Pokémon has a Pokémon Tool attached, your opponent can't play any ACE SPEC cards from their hand.
 Attack Magnetic Blast [Metal,Colorless,Colorless] 100:'''
 status = "provisional"
-continuous = [{ todo = { note = "ACE Nullifier: with a Tool attached, the opponent can't play ACE SPEC cards", needs = "opponent" } }]
+continuous = ["opponent_no_ace_spec_with_tool"]

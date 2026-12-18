@@ -14,9 +14,9 @@ use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use std::sync::Arc;
 use tcg_effects::{
-    Amount, Cond, Continuous, Count, CounterTarget, Dest, Distinct, EnergyType, Filter, Max, Needs,
-    NextTurnEffect, Provides, Rest, SpecialCondition, Stage, Step, Steps, Target, TrainerKind,
-    Trigger, Who, Zone,
+    Amount, Cond, Continuous, Count, CounterTarget, Dest, Distinct, During, EnergyType, Filter,
+    LingerOn, Max, Needs, NextTurnEffect, Provides, Rest, SpecialCondition, Stage, Step, Steps,
+    Target, TrainerKind, Trigger, Who, Zone,
 };
 
 // ───────────────────────────── decisions ─────────────────────────────
@@ -723,6 +723,9 @@ impl Game {
             }
             seen.push(ci);
             let info = self.info(c);
+            if info.ace_spec && self.ace_locked(p) {
+                continue;
+            }
             match info.kind {
                 Kind::Pokemon {
                     stage: Stage::Basic,
@@ -786,6 +789,11 @@ impl Game {
                     {
                         continue;
                     }
+                    if self.damp_in_play()
+                        && a.steps.iter().any(|x| matches!(x, Step::KnockOutThis))
+                    {
+                        continue;
+                    }
                     if a.limit_group
                         .as_ref()
                         .is_some_and(|g| pl.groups_used.contains(g))
@@ -807,7 +815,11 @@ impl Game {
             }
         }
         if let Some(a) = &pl.active {
-            if !pl.retreated && !a.cond.immobile() && a.energy.len() >= self.retreat_cost(a) {
+            if !pl.retreated
+                && !a.cond.immobile()
+                && !self.lingers(NextTurnEffect::CantRetreat, Some(a.id))
+                && a.energy.len() >= self.retreat_cost(a)
+            {
                 for b in &pl.bench {
                     out.push(Action::Retreat(b.id));
                 }
@@ -942,10 +954,11 @@ impl Game {
 
     /// Continuous effects acting on a Pokémon: its own (from Abilities) and
     /// those of its Tool.
-    fn continuous(&self, s: &Slot) -> impl Iterator<Item = &Continuous> {
+    fn continuous<'a>(&'a self, s: &'a Slot) -> impl Iterator<Item = &'a Continuous> + 'a {
         [Some(s.top()), s.tool]
             .into_iter()
             .flatten()
+            .chain(s.energy.iter().copied())
             .filter_map(|c| self.info(c).def.as_ref())
             .flat_map(|d| d.continuous.iter())
     }
@@ -1674,6 +1687,7 @@ impl Game {
             .filter(|l| l.turn == self.turn && l.slot == Some(target))
             .map(|l| match l.effect {
                 NextTurnEffect::ThisTakesLess { amount } => i32::from(amount),
+                NextTurnEffect::TakesMore { amount } => -i32::from(amount),
                 _ => 0,
             })
             .sum::<i32>();
@@ -1683,7 +1697,18 @@ impl Game {
                 .slots()
                 .find(|s| s.id == attacker)
                 .and_then(|s| self.info(s.top()).ptype);
-            if atype.is_some() && dinfo.weakness == atype {
+            // Fairy Zone and similar effects replace the printed Weakness.
+            let weakness = self.players[p as usize]
+                .slots()
+                .flat_map(|s| self.continuous(s))
+                .find_map(|c| match c {
+                    Continuous::OpponentWeakness { of, becomes } if dinfo.ptype == Some(*of) => {
+                        Some(*becomes)
+                    }
+                    _ => None,
+                })
+                .or(dinfo.weakness);
+            if atype.is_some() && weakness == atype {
                 d *= 2;
             }
             if let Some((t, amount)) = dinfo.resistance {
@@ -1748,6 +1773,31 @@ impl Game {
     /// Effects of attacks done to Pokémon `id` are prevented.
     fn attack_effects_blocked(&self, id: SlotId) -> bool {
         self.lingers(NextTurnEffect::ThisPreventAttacks, Some(id))
+            || self
+                .players
+                .iter()
+                .flat_map(|pl| pl.slots())
+                .find(|s| s.id == id)
+                .is_some_and(|s| {
+                    self.has_continuous(s, |c| matches!(c, Continuous::PreventAttackEffects))
+                })
+    }
+
+    /// Player `p` can't play ACE SPEC cards from their hand: the opponent
+    /// has a Pokémon with ACE Nullifier and a Tool attached.
+    fn ace_locked(&self, p: u8) -> bool {
+        self.players[1 - p as usize].slots().any(|s| {
+            s.tool.is_some()
+                && self.has_continuous(s, |c| matches!(c, Continuous::OpponentNoAceSpecWithTool))
+        })
+    }
+
+    /// A Pokémon in play has Damp.
+    fn damp_in_play(&self) -> bool {
+        self.players
+            .iter()
+            .flat_map(|pl| pl.slots())
+            .any(|s| self.has_continuous(s, |c| matches!(c, Continuous::Damp)))
     }
 
     /// Risky Ruins: a Basic Pokémon put onto its owner's Bench during their
@@ -2574,16 +2624,63 @@ impl Game {
                     _ => self.ask_slot(c, Prompt::EnergyHolder, &slots, StepState::default()),
                 }
             }
-            Step::NextTurn { effect } => {
-                let slot = match effect {
-                    NextTurnEffect::OpponentCantPlayItems => None,
-                    _ => ctx.this,
+            Step::NextTurn { effect, on, during } => {
+                let slot = match (effect, on) {
+                    (NextTurnEffect::OpponentCantPlayItems, _) => None,
+                    (_, LingerOn::This) => ctx.this,
+                    (_, LingerOn::Defending) => {
+                        let Some(d) = self.players[1 - p as usize].active.as_ref() else {
+                            return Flow::Next;
+                        };
+                        if ctx.is_attack && self.attack_effects_blocked(d.id) {
+                            return Flow::Next;
+                        }
+                        Some(d.id)
+                    }
+                };
+                let turn = match during {
+                    During::OpponentsNextTurn => self.turn + 1,
+                    During::YourNextTurn => self.turn + 2,
                 };
                 self.lingering.push(Lingering {
                     effect: *effect,
-                    turn: self.turn + 1,
+                    turn,
                     slot,
                 });
+                Flow::Next
+            }
+            Step::HandToDeckBottom { who } => {
+                let mut moved = 0;
+                for q in self.who_of(p, *who) {
+                    let mut hand = std::mem::take(&mut self.players[q as usize].hand);
+                    hand.shuffle(&mut self.rng);
+                    moved += hand.len();
+                    let deck = &mut self.players[q as usize].deck;
+                    // The deck's top is its end, so the bottom is the front.
+                    deck.splice(0..0, hand);
+                }
+                self.ctxs[c].last_moved = moved;
+                Flow::Next
+            }
+            Step::DiscardFromOpponentHand { max, filter } => {
+                let hand = self.players[1 - p as usize].hand.clone();
+                let cands = self.matching(&hand, filter);
+                if cands.is_empty() {
+                    return Flow::Next;
+                }
+                let k = usize::from(*max).min(cands.len());
+                Flow::Ask(
+                    self.card_decision(c, Prompt::Discard, &cands, 0, k),
+                    StepState::default(),
+                )
+            }
+            Step::KnockOutThis => {
+                if let Some(id) = ctx.this {
+                    let hp = self.players[p as usize].slot(id).map(|s| self.max_hp(s));
+                    if let (Some(hp), Some(s)) = (hp, self.players[p as usize].slot_mut(id)) {
+                        s.damage = s.damage.max(hp);
+                    }
+                }
                 Flow::Next
             }
             Step::PutThisIntoHand => {
@@ -2792,6 +2889,12 @@ impl Game {
                     };
                     self.swap_active(owner, *slot);
                 }
+                Flow::Next
+            }
+            Step::DiscardFromOpponentHand { .. } => {
+                let o = 1 - p as usize;
+                self.players[o].hand.retain(|x| !cards.contains(x));
+                self.players[o].discard.extend(cards);
                 Flow::Next
             }
             Step::DiscardOpponentEnergy { n } => {

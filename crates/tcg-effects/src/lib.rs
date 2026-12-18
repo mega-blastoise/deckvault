@@ -79,12 +79,45 @@ pub enum Continuous {
     /// Prevent all damage done to this Pokémon by attacks from the
     /// opponent's Pokémon ex (Crustle).
     PreventDamageFromEx,
+    /// Genesect's ACE Nullifier: while this Pokémon has a Tool attached, the
+    /// opponent can't play ACE SPEC cards from their hand.
+    OpponentNoAceSpecWithTool,
+    /// Lillie's Clefairy ex's Fairy Zone: the opponent's Pokémon of type
+    /// `of` have Weakness (×2) to `becomes`.
+    OpponentWeakness { of: EnergyType, becomes: EnergyType },
+    /// Mist Energy: prevent all effects of the opponent's attacks done to
+    /// the Pokémon this is attached to (damage is not an effect).
+    PreventAttackEffects,
+    /// Psyduck's Damp: Pokémon in play lose Abilities that Knock Out the
+    /// Pokémon using them.
+    Damp,
     /// Not yet implemented.
     Todo {
         note: String,
         #[serde(default)]
         needs: Needs,
     },
+}
+
+impl Continuous {
+    /// Only matters with an opponent: it protects against, or acts on, the
+    /// opponent's cards (Risky Ruins is played to punish the opponent).
+    pub fn opponent_only(&self) -> bool {
+        matches!(
+            self,
+            Continuous::Todo {
+                needs: Needs::Opponent,
+                ..
+            } | Continuous::PreventBenchCounters
+                | Continuous::ProtectBenchedWithoutRuleBox
+                | Continuous::CountersOnBenchedBasics { .. }
+                | Continuous::PreventDamageFromEx
+                | Continuous::OpponentNoAceSpecWithTool
+                | Continuous::OpponentWeakness { .. }
+                | Continuous::PreventAttackEffects
+                | Continuous::Damp
+        )
+    }
 }
 
 /// What unimplemented text needs before it can change a game.
@@ -353,7 +386,27 @@ pub enum Step {
     /// An effect that lasts through your opponent's next turn.
     NextTurn {
         effect: NextTurnEffect,
+        /// The Pokémon affected (Item lock affects no Pokémon).
+        #[serde(default)]
+        on: LingerOn,
+        #[serde(default)]
+        during: During,
     },
+    /// The opponent shuffles their hand and puts it on the bottom of their
+    /// deck; `previous_step_moved_any` is true if there were any cards.
+    HandToDeckBottom {
+        #[serde(default)]
+        who: Who,
+    },
+    /// The opponent reveals their hand and you discard up to `max` cards
+    /// matching `filter` from it.
+    DiscardFromOpponentHand {
+        max: u8,
+        #[serde(default)]
+        filter: Filter,
+    },
+    /// The Pokémon using this is Knocked Out.
+    KnockOutThis,
     /// Put the Pokémon using this and all attached cards into your hand.
     PutThisIntoHand,
     /// `who`'s Active Pokémon is now affected by a Special Condition.
@@ -452,6 +505,47 @@ pub enum Count {
 
 impl Step {
     /// Every step, including those nested in `if`.
+    /// Acts only on the opponent's side, so it does nothing in a game with
+    /// no opponent (goldfish).
+    pub fn opponent_only(&self) -> bool {
+        match self {
+            Step::Todo {
+                needs: Needs::Opponent,
+                ..
+            }
+            | Step::Switch {
+                who: Who::Opponent, ..
+            }
+            | Step::Inflict {
+                who: Who::Opponent, ..
+            }
+            | Step::Draw {
+                who: Who::Opponent, ..
+            }
+            | Step::HandToDeckBottom { who: Who::Opponent }
+            | Step::PlaceCounters { .. }
+            | Step::DamageOpponentPokemon { .. }
+            | Step::DiscardOpponentEnergy { .. }
+            | Step::DiscardFromOpponentHand { .. }
+            | Step::MoveCounters { .. }
+            | Step::NextTurn {
+                effect: NextTurnEffect::OpponentCantPlayItems,
+                ..
+            }
+            | Step::NextTurn {
+                on: LingerOn::Defending,
+                ..
+            } => true,
+            Step::Flip { heads, tails } => {
+                heads.iter().chain(tails.iter()).all(Step::opponent_only)
+            }
+            Step::If {
+                then, otherwise, ..
+            } => then.iter().chain(otherwise.iter()).all(Step::opponent_only),
+            _ => false,
+        }
+    }
+
     pub fn walk<'a>(steps: &'a [Step], out: &mut Vec<&'a Step>) {
         for s in steps {
             out.push(s);
@@ -582,6 +676,31 @@ pub enum NextTurnEffect {
     /// "this Pokémon takes `amount` less damage from attacks (after
     /// applying Weakness and Resistance)"
     ThisTakesLess { amount: u16 },
+    /// "can't retreat"
+    CantRetreat,
+    /// "takes `amount` more damage from attacks (after applying Weakness
+    /// and Resistance)"
+    TakesMore { amount: u16 },
+}
+
+/// Which Pokémon a `next_turn` effect is on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LingerOn {
+    /// The Pokémon using the attack.
+    #[default]
+    This,
+    /// The opponent's Active Pokémon.
+    Defending,
+}
+
+/// Which coming turn a `next_turn` effect applies during.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum During {
+    #[default]
+    OpponentsNextTurn,
+    YourNextTurn,
 }
 
 /// Where `place_counters` puts damage counters.

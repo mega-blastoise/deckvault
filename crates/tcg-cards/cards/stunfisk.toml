@@ -5,4 +5,7 @@ status = "provisional"
 
 [[attacks]]
 name = "Pouncing Trap"
-steps = [{ todo = { note = "Defending Pokémon can't retreat; takes 100 more damage during your next turn", needs = "opponent" } }]
+steps = [
+  { next_turn = { effect = "cant_retreat", on = "defending" } },
+  { next_turn = { effect = { takes_more = { amount = 100 } }, on = "defending", during = "your_next_turn" } },
+]

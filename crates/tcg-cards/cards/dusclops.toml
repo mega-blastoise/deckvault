@@ -1,0 +1,10 @@
+name = "Dusclops"
+text = '''
+Ability Cursed Blast: Once during your turn, you may put 5 damage counters on 1 of your opponent's Pokémon. If you use this Ability, this Pokémon is Knocked Out.
+Attack Will-O-Wisp [Psychic,Psychic] 50:'''
+
+[[abilities]]
+name = "Cursed Blast"
+trigger = "activated"
+once_per_turn = true
+steps = [{ place_counters = { n = 5, on = "opponent_pokemon" } }, "knock_out_this"]

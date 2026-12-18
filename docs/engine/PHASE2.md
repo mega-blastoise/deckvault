@@ -123,3 +123,37 @@ Every card in `fixtures/decks/dragapult-ex.txt` now has a definition.
 - **Rosa's Encouragement** (`more_prizes_than_opponent`, Stage 2 target),
   **Unfair Stamp** (`knocked_out_last_turn`), **Meowth ex's Tuck Tail**
   (`put_this_into_hand`, after the attack's damage).
+
+## Slice 5: the Mega Lopunny ex list
+
+The Mega Lopunny ex list has no missing, partial or opponent-pending cards.
+
+- **ACE Nullifier** (Genesect): while it has a Tool attached, the opponent
+  can't play ACE SPEC cards from their hand, including attaching an ACE
+  SPEC Tool such as Hero's Cape. Cards put into play from elsewhere are
+  not blocked (Pokémon Rulings Compendium). Prism Energy is not an ACE
+  SPEC.
+- **Fairy Zone** (Lillie's Clefairy ex): the opponent's Dragon Pokémon have
+  Psychic Weakness, replacing any printed Weakness, applied ×2.
+- **Mist Energy** prevents all effects of the opponent's attacks on its
+  Pokémon: Special Conditions, damage counters, lingering effects and
+  Energy removal. Damage is not an effect. Effects of attached Energy are
+  now read with those of the Pokémon and its Tool.
+- **Pouncing Trap** (Stunfisk): the Defending Pokémon can't retreat during
+  the opponent's next turn and takes 100 more damage during your next
+  turn, after Weakness and Resistance. `next_turn` gained `on = "defending"`
+  and `during = "your_next_turn"`.
+- **Special Red Card** (`hand_to_deck_bottom`): the opponent's hand goes to
+  the bottom of their deck in random order; they draw 3 only if they had
+  any cards.
+- **Eri** (`discard_from_opponent_hand`): you choose up to 2 Item cards from
+  the revealed hand. Tools are not Items.
+- **Damp** (Psyduck): Abilities that Knock Out the Pokémon using them
+  (`knock_out_this`) can't be used while any Pokémon in play has Damp.
+  Dusclops and Dusknoir (Cursed Blast) are now defined. Under Battle Cage,
+  Cursed Blast's counters can't land on a Benched Pokémon, but the user is
+  still Knocked Out.
+
+Goldfish: `Step::opponent_only` and `Continuous::opponent_only` now decide
+which cards do nothing without an opponent, so goldfish games still skip
+them now that they have real effects.
