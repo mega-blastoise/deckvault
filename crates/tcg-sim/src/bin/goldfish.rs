@@ -7,6 +7,10 @@
 //! from the bundled fixtures. With --plan, a scripted player follows the deck
 //! plan (see `Plan`); without it, the generic goldfish player plays.
 //!
+//! With `--compare <file>`, both lists play the same seeds (paired games),
+//! and each goal reports the second list's rate minus the first's with a 95%
+//! interval. The lists are aligned card by card, so only swapped cards move.
+//!
 //! Goals, each reported by turn:
 //! - `in_play:NAME`: NAME was in play at some point.
 //! - `damage:N`: an attack did at least N damage.
@@ -20,7 +24,7 @@
 //!   evolved Dunsparce too.
 use std::sync::Arc;
 use std::time::Instant;
-use tcg_rules::{Catalog, Coverage};
+use tcg_rules::{CardIdx, Catalog, Coverage};
 use tcg_sim::{
     coverage, goldfish_game, goldfish_trace, GameRecord, Goldfish, Plan, Player, Scripted,
 };
@@ -69,6 +73,98 @@ fn board_met(cat: &Catalog, board: &[(Vec<tcg_rules::CardIdx>, u8)], reqs: &[Req
     })
 }
 
+/// Whether game record `r` met `goal` by your turn `t`.
+fn goal_hit(cat: &Catalog, r: &GameRecord, goal: &str, t: u16) -> bool {
+    let (kind, val) = goal.split_once(':').expect("goal kind:value");
+    match kind {
+        "in_play" => r.in_play_by.get(val).is_some_and(|&x| x <= t),
+        "damage" => r
+            .attacks
+            .iter()
+            .any(|&(at, d)| at <= t && d >= val.parse::<u16>().unwrap()),
+        "ability" => r.ability_by.get(val).is_some_and(|&x| x <= t),
+        "prized" => {
+            let (name, n) = val.split_once(">=").unwrap_or((val, "1"));
+            r.prized
+                .iter()
+                .filter(|&&c| cat.get(c).name == name.trim())
+                .count()
+                >= n.trim().parse::<usize>().expect("prized:NAME>=N")
+        }
+        "board" => r
+            .boards
+            .get(t as usize - 1)
+            .is_some_and(|b| board_met(cat, b, &parse_board(val))),
+        _ => panic!("unknown goal {kind}"),
+    }
+}
+
+/// Lines of a deck file: (quantity, tcg-data id).
+fn read_list(path: &str) -> Vec<(usize, String)> {
+    std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("{path}: {e}"))
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (q, id) = l.split_once(' ').expect("quantity id");
+            (q.parse().unwrap(), id.trim().to_string())
+        })
+        .collect()
+}
+
+fn expand(cat: &Catalog, lines: &[(usize, String)]) -> Vec<CardIdx> {
+    let deck: Vec<CardIdx> = lines
+        .iter()
+        .flat_map(|(q, id)| {
+            std::iter::repeat_n(cat.idx(id).unwrap_or_else(|| panic!("unknown {id}")), *q)
+        })
+        .collect();
+    assert_eq!(deck.len(), 60, "deck has {} cards", deck.len());
+    deck
+}
+
+/// Deck `b` reordered to match `a` card by card: cards in both keep `a`'s
+/// positions, and `b`'s extra cards take the positions of `a`'s extra cards.
+/// Returns the aligned deck and the swap, as (removed, added).
+fn align(a: &[CardIdx], b: &[CardIdx]) -> (Vec<CardIdx>, Vec<CardIdx>, Vec<CardIdx>) {
+    let mut left: Vec<CardIdx> = b.to_vec();
+    let mut out: Vec<Option<CardIdx>> = Vec::with_capacity(a.len());
+    let mut removed = Vec::new();
+    for &c in a {
+        match left.iter().position(|&x| x == c) {
+            Some(i) => {
+                left.swap_remove(i);
+                out.push(Some(c));
+            }
+            None => {
+                removed.push(c);
+                out.push(None);
+            }
+        }
+    }
+    let added = left.clone();
+    let mut extra = left.into_iter();
+    let out = out
+        .into_iter()
+        .map(|c| c.unwrap_or_else(|| extra.next().unwrap()))
+        .collect();
+    (out, removed, added)
+}
+
+fn describe_swap(cat: &Catalog, cards: &[CardIdx], sign: char) -> Vec<String> {
+    let mut names: Vec<String> = cards.iter().map(|&c| cat.get(c).name.clone()).collect();
+    names.sort();
+    names.dedup();
+    names
+        .iter()
+        .map(|n| {
+            let q = cards.iter().filter(|&&c| cat.get(c).name == *n).count();
+            format!("{sign}{q} {n}")
+        })
+        .collect()
+}
+
 fn arg(args: &[String], k: &str) -> Option<String> {
     args.iter()
         .position(|a| a == k)
@@ -97,16 +193,8 @@ fn main() {
         .map(|w| w[1].clone())
         .collect();
 
-    let src = std::fs::read_to_string(&deck_path).expect("deck file");
-    let lines: Vec<(usize, String)> = src
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
-            let (q, id) = l.split_once(' ').expect("quantity id");
-            (q.parse().unwrap(), id.trim().to_string())
-        })
-        .collect();
+    let lines = read_list(&deck_path);
+    let compare_lines = arg(&args, "--compare").map(|p| read_list(&p));
     let defs: Vec<_> = tcg_cards::definitions()
         .unwrap()
         .into_iter()
@@ -115,19 +203,17 @@ fn main() {
     let records = match arg(&args, "--db") {
         Some(db) => Catalog::records_from_sqlite(
             &db,
-            &lines.iter().map(|(_, id)| id.clone()).collect::<Vec<_>>(),
+            &lines
+                .iter()
+                .chain(compare_lines.iter().flatten())
+                .map(|(_, id)| id.clone())
+                .collect::<Vec<_>>(),
         )
         .unwrap(),
         None => Catalog::records_from_json(tcg_cards::fixtures::CARDS_JSON).unwrap(),
     };
     let cat = Arc::new(Catalog::new(&records, &defs).unwrap());
-    let deck: Vec<_> = lines
-        .iter()
-        .flat_map(|(q, id)| {
-            std::iter::repeat_n(cat.idx(id).unwrap_or_else(|| panic!("unknown {id}")), *q)
-        })
-        .collect();
-    assert_eq!(deck.len(), 60, "deck has {} cards", deck.len());
+    let deck = expand(&cat, &lines);
 
     let plan = arg(&args, "--plan").map(|p| {
         let plan = Plan::parse(&std::fs::read_to_string(&p).expect("plan file")).expect("plan");
@@ -160,6 +246,100 @@ fn main() {
             println!("{l}");
         }
         println!("attacks (turn, damage): {:?}", rec.attacks);
+        return;
+    }
+
+    let new_player = || -> Box<dyn Player> {
+        match &plan {
+            Some(p) => Box::new(Scripted::new(p.clone())),
+            None => Box::new(Goldfish),
+        }
+    };
+
+    if let Some(other) = &compare_lines {
+        let (deck_b, removed, added) = align(&deck, &expand(&cat, other));
+        if let Some(p) = &plan {
+            if let Err(e) = p.check(&cat, &deck_b) {
+                println!("Note for the second list: {e}");
+            }
+        }
+        let mut swap = describe_swap(&cat, &removed, '-');
+        swap.extend(describe_swap(&cat, &added, '+'));
+        println!("Comparing B with A: {}", swap.join(", "));
+        for &c in added.iter().chain(&removed) {
+            let info = cat.get(c);
+            if info.opponent_pending
+                || matches!(info.coverage, Coverage::Missing | Coverage::Partial)
+            {
+                println!(
+                    "  {}: {:?}{}",
+                    info.name,
+                    info.coverage,
+                    if info.opponent_pending {
+                        "; its opponent-only text does nothing in these games"
+                    } else {
+                        ""
+                    }
+                );
+            }
+        }
+        println!("Each game plays A and B on the same seed. B−A is in percentage points; * means its 95% interval excludes 0.\n");
+        for first in [true, false] {
+            let run = |d: &[CardIdx]| -> Vec<GameRecord> {
+                let mut player = new_player();
+                (0..n)
+                    .map(|i| {
+                        goldfish_game(
+                            &cat,
+                            d,
+                            first,
+                            seed.wrapping_mul(1_000_003).wrapping_add(i as u64),
+                            turns,
+                            player.as_mut(),
+                            false,
+                        )
+                        .unwrap()
+                    })
+                    .collect()
+            };
+            let (ra, rb) = (run(&deck), run(&deck_b));
+            println!(
+                "Going {} ({n} paired games):",
+                if first { "first" } else { "second" }
+            );
+            for goal in &goals {
+                for t in 1..=turns {
+                    let d: Vec<f64> = ra
+                        .iter()
+                        .zip(&rb)
+                        .map(|(a, b)| {
+                            goal_hit(&cat, b, goal, t) as i32 as f64
+                                - goal_hit(&cat, a, goal, t) as i32 as f64
+                        })
+                        .collect();
+                    let pa =
+                        ra.iter().filter(|r| goal_hit(&cat, r, goal, t)).count() as f64 / n as f64;
+                    let pb =
+                        rb.iter().filter(|r| goal_hit(&cat, r, goal, t)).count() as f64 / n as f64;
+                    let mean = d.iter().sum::<f64>() / n as f64;
+                    let var = d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0);
+                    let h = 1.96 * (var / n as f64).sqrt();
+                    let sig = if mean - h > 0.0 || mean + h < 0.0 {
+                        "*"
+                    } else {
+                        " "
+                    };
+                    println!(
+                        "  {goal:<34} T{t}  A {:5.1}%  B {:5.1}%  B−A {:+5.1} [{:+.1}, {:+.1}]{sig}",
+                        100.0 * pa,
+                        100.0 * pb,
+                        100.0 * mean,
+                        100.0 * (mean - h),
+                        100.0 * (mean + h)
+                    );
+                }
+            }
+        }
         return;
     }
 
@@ -196,10 +376,7 @@ fn main() {
     for first in [true, false] {
         let t0 = Instant::now();
         let mut recs: Vec<GameRecord> = Vec::with_capacity(n);
-        let mut player: Box<dyn Player> = match &plan {
-            Some(p) => Box::new(Scripted::new(p.clone())),
-            None => Box::new(Goldfish),
-        };
+        let mut player = new_player();
         for i in 0..n {
             recs.push(
                 goldfish_game(
@@ -227,33 +404,9 @@ fn main() {
             100.0 * mull as f64 / n as f64
         );
         for goal in &goals {
-            let (kind, val) = goal.split_once(':').expect("goal kind:value");
             let mut row = format!("  {goal:<32}");
             for t in 1..=turns {
-                let k = recs
-                    .iter()
-                    .filter(|r| match kind {
-                        "in_play" => r.in_play_by.get(val).is_some_and(|&x| x <= t),
-                        "damage" => r
-                            .attacks
-                            .iter()
-                            .any(|&(at, d)| at <= t && d >= val.parse::<u16>().unwrap()),
-                        "ability" => r.ability_by.get(val).is_some_and(|&x| x <= t),
-                        "prized" => {
-                            let (name, n) = val.split_once(">=").unwrap_or((val, "1"));
-                            r.prized
-                                .iter()
-                                .filter(|&&c| cat.get(c).name == name.trim())
-                                .count()
-                                >= n.trim().parse::<usize>().expect("prized:NAME>=N")
-                        }
-                        "board" => r
-                            .boards
-                            .get(t as usize - 1)
-                            .is_some_and(|b| board_met(&cat, b, &parse_board(val))),
-                        _ => panic!("unknown goal {kind}"),
-                    })
-                    .count();
+                let k = recs.iter().filter(|r| goal_hit(&cat, r, goal, t)).count();
                 let (lo, hi) = wilson(k, n);
                 row += &format!(
                     "  T{t} {:5.1}% [{:.1}–{:.1}]",
@@ -264,5 +417,27 @@ fn main() {
             }
             println!("{row}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::align;
+
+    #[test]
+    fn align_keeps_shared_cards_in_place() {
+        let a = [1, 2, 3, 2, 4];
+        let b = [4, 2, 1, 5, 3];
+        let (out, removed, added) = align(&a, &b);
+        assert_eq!(out, [1, 2, 3, 5, 4]);
+        assert_eq!((removed, added), (vec![2], vec![5]));
+    }
+
+    #[test]
+    fn align_of_the_same_list_changes_nothing() {
+        let a = [3, 1, 2, 1];
+        let (out, removed, added) = align(&a, &[1, 1, 2, 3]);
+        assert_eq!(out, a);
+        assert!(removed.is_empty() && added.is_empty());
     }
 }

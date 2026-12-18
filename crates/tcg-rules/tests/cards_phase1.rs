@@ -417,3 +417,18 @@ fn munkidori_mind_bend_does_60_in_goldfish() {
 fn psyduck_damp_is_not_implemented_yet() {
     assert_eq!(coverage(PSYDUCK), Coverage::Partial);
 }
+
+#[test]
+fn eri_acts_only_on_the_opponent() {
+    const ERI: &str = "sv5-146";
+    assert_eq!(coverage(ERI), Coverage::Provisional);
+    assert!(opponent_pending(ERI));
+    let mut g = Board::default()
+        .active(BUNEARY, &[])
+        .hand(&[ERI])
+        .deck(&[PSY])
+        .build();
+    play(&mut g, "Eri");
+    assert_eq!(g.outcome, None);
+    assert!(g.players[0].supporter_played);
+}

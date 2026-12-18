@@ -152,3 +152,19 @@ knockouts, and which cards are prized.
 
 25 tests cover the plan rules and these fixes. A mutation check of three of
 the fixes caught all three.
+
+## Batch 3: paired comparisons
+
+`goldfish --deck A.txt --compare B.txt` plays both lists on the same seeds
+and reports, for each goal and turn, B's rate minus A's with a 95%
+interval on the paired difference. The second list is aligned to the first
+card by card, so a shared seed gives both the same shuffle, with only the
+swapped cards in different places. Because the shuffles are shared, a one-card
+swap that moves a goal by one percentage point is measurable in 40,000 games.
+
+A comparison only measures what a game with no opponent can see. A swap that
+adds a card whose effect only acts on the opponent (Eri, Boss's Orders)
+measures the setup cost of the card it replaces, not the new card's value.
+The output notes this for such cards.
+
+Eri is now defined: its text only acts on the opponent.

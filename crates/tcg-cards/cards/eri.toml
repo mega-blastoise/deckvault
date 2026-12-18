@@ -1,0 +1,7 @@
+name = "Eri"
+text = '''
+Your opponent reveals their hand, and you discard up to 2 Item cards you find there.'''
+status = "provisional"
+
+[play]
+steps = [{ todo = { note = "Opponent reveals their hand; discard up to 2 Item cards from it", needs = "opponent" } }]
