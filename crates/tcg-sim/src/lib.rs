@@ -288,6 +288,16 @@ impl Goldfish {
                     && obs.retreat_cost(active?) <= active?.energy.len()
                 {
                     72
+                } else if active_dmg == 0
+                    && obs.retreat_cost(active?) == 0
+                    && Self::active_only_ability(obs, s)
+                    && !Self::active_only_ability(obs, active?)
+                {
+                    // A free pivot into an Ability usable only from the
+                    // Active Spot (Run Errand) when the Active can't attack.
+                    // Before other abilities, Items and Supporters, so its
+                    // draw comes first.
+                    95
                 } else {
                     return None;
                 }
@@ -397,6 +407,19 @@ impl Goldfish {
                     info.attacks.iter().any(|x| can_pay(&x.cost, &with))
                 }
             })
+    }
+
+    /// The Pokémon has an activated Ability that needs it in the Active Spot.
+    fn active_only_ability(obs: &Observation, s: &Slot) -> bool {
+        obs.info(s.top()).def.as_ref().is_some_and(|d| {
+            d.abilities.iter().any(|ab| {
+                ab.trigger == Trigger::Activated
+                    && ab
+                        .requires
+                        .iter()
+                        .any(|c| matches!(c, tcg_effects::Cond::ThisIsActive))
+            })
+        })
     }
 
     /// Steps that draw cards without first shuffling the hand back.

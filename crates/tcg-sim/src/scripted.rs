@@ -652,6 +652,29 @@ impl Player for Scripted {
                 Goldfish::top_k_by(obs, d, positive.clamp(d.min, d.max), true, &want)
             }
             Prompt::Discard => Goldfish::top_k_by(obs, d, d.min, false, &want),
+            // Energy goes to the plan's attackers first, in order.
+            Prompt::AttachTarget
+                if d.options.iter().any(|o| {
+                    matches!(o, Opt::Slot(id) if obs.slot(obs.me, *id).is_some_and(|s| self.energy_rank(obs, s).is_some()))
+                }) =>
+            {
+                let active = obs.active(obs.me).map(|a| a.id);
+                let best = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs.slot(obs.me, *id).and_then(|s| {
+                            self.energy_rank(obs, s)
+                                .map(|r| (-r, Some(s.id) == active, std::cmp::Reverse(i)))
+                        }),
+                        _ => None,
+                    })
+                    .max()
+                    .map(|(_, _, std::cmp::Reverse(i))| i)
+                    .unwrap_or(0);
+                vec![best]
+            }
             Prompt::MoveSelection => Goldfish::top_k_by(obs, d, d.min, true, &want),
             _ => Goldfish.decide(obs, d),
         }
