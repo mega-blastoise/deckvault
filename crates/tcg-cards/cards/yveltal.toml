@@ -1,0 +1,9 @@
+name = "Yveltal"
+text = '''
+Attack Clutch [Darkness] 20: During your opponent's next turn, the Defending Pokémon can't retreat.
+Attack Dark Feather [Darkness,Darkness,Colorless] 110:'''
+status = "provisional"
+
+[[attacks]]
+name = "Clutch"
+steps = [{ next_turn = { effect = "cant_retreat", on = "defending", during = "opponents_next_turn" } }]

@@ -1,0 +1,7 @@
+name = "N's Castle"
+text = '''
+N's Pokémon in play (both yours and your opponent's) have no Retreat Cost.'''
+status = "provisional"
+continuous = [{ no_retreat_for = { filter = { name_prefix = "N's " } } }]
+
+[play]

@@ -67,6 +67,15 @@ pub enum Continuous {
     RetreatCost { amount: i8 },
     /// "This Pokémon can use the attacks of any of your Benched Pokémon."
     UseBenchedAttacks,
+    /// Stadium (Gravity Mountain): every Pokémon of `stage` in play gets
+    /// `amount` HP (both players).
+    HpForStage { amount: i16, stage: Stage },
+    /// Stadium (N's Castle): Pokémon in play matching `filter` have no
+    /// Retreat Cost (both players).
+    NoRetreatFor { filter: Filter },
+    /// Stadium (Team Rocket's Watchtower): Pokémon in play matching `filter`
+    /// have no Abilities (both players).
+    NoAbilitiesFor { filter: Filter },
     /// Stadium (Battle Cage): damage counters from effects of the opponent's
     /// attacks and Abilities can't be placed on Benched Pokémon.
     PreventBenchCounters,
@@ -120,6 +129,9 @@ pub enum Continuous {
         /// Only for an attacker without a Rule Box (Brave Bangle).
         #[serde(default)]
         no_rule_box: bool,
+        /// Only while the holder is Poisoned (Binding Mochi).
+        #[serde(default)]
+        holder_poisoned: bool,
     },
     /// Resolute Heart: with full HP, damage from an attack that would Knock
     /// this Pokémon Out leaves it at 10 HP instead.
@@ -544,6 +556,9 @@ pub enum Step {
         /// "Your opponent chooses the new Active Pokémon" (Push Down).
         #[serde(default)]
         they_choose: bool,
+        /// Only Benched Pokémon matching this can come in (Subjugating Chains).
+        #[serde(default)]
+        filter: Filter,
     },
     /// Evolve a Pokémon in play from a card in hand (Rare Candy).
     EvolveFromHand {
@@ -621,6 +636,17 @@ pub enum Step {
     /// Pokémon without a Rule Box, use 1 of its attacks as this attack. Must
     /// be the attack's only step; the engine resolves it when the attack starts.
     SeekInspiration,
+    /// Night Joker: choose 1 attack of one of your Benched Pokémon matching
+    /// `filter` and use it as this attack, its cost ignored. Must be the
+    /// attack's only step; the engine offers each such attack as an action.
+    CopyBenchedAttack {
+        #[serde(default)]
+        filter: Filter,
+    },
+    /// Transformation Tome (played with a second copy): a Basic Pokémon from
+    /// your discard pile replaces one of your Basic Pokémon in play, keeping
+    /// its attached cards, damage, conditions and turns in play.
+    TomeSwap,
     /// Text not yet implemented. Running it stops the game as unsupported,
     /// and the card counts as partial in coverage, never as blank.
     Todo {
@@ -653,6 +679,18 @@ pub enum Count {
     /// `energy_type` Energy provided by all of your Pokémon's attached
     /// Energy (Syrup Storm; Wild Growth counts double).
     EnergyInPlay { energy_type: EnergyType },
+    /// Damage counters on the Pokémon using the attack (Powerful Rage).
+    CountersOnThis,
+    /// Prize cards `who` has taken (Irritated Outburst: the opponent's).
+    PrizesTaken {
+        #[serde(default)]
+        who: Who,
+    },
+    /// Basic Energy cards in `who`'s discard pile (Back Draft).
+    BasicEnergyInDiscard {
+        #[serde(default)]
+        who: Who,
+    },
 }
 
 impl Step {
@@ -933,6 +971,10 @@ pub enum Target {
     /// One of your Benched Colorless Pokémon.
     YourBenchedColorless,
     YourBenchedPsychic,
+    /// One of your Benched N's Pokémon.
+    YourBenchedNs,
+    /// One of your Darkness Pokémon.
+    YourDarkness,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -1026,6 +1068,14 @@ pub enum Cond {
     /// One of your Pokémon has Basic Energy attached and you have another
     /// Pokémon to move it to.
     CanMoveBasicEnergy,
+    /// Another copy of the card being played is in your hand ("You must play
+    /// 2 Transformation Tome cards at once").
+    CopyInHand,
+    /// You have a Basic Pokémon in your discard pile and one in play.
+    BasicInDiscardAndPlay,
+    /// The previous attach step attached to your Active Pokémon (Janine's
+    /// Secret Art).
+    AttachedToActive,
     Not(Box<Cond>),
 }
 
@@ -1063,6 +1113,12 @@ pub struct Filter {
     pub tera: Option<bool>,
     #[serde(default)]
     pub name: Option<String>,
+    /// The name starts with this ("N's ").
+    #[serde(default)]
+    pub name_prefix: Option<String>,
+    /// Any name but this one ("except any Pecharunt ex").
+    #[serde(default)]
+    pub not_name: Option<String>,
     #[serde(default)]
     pub any_of: Vec<Filter>,
 }

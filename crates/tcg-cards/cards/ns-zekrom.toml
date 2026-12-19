@@ -1,0 +1,13 @@
+name = "N's Zekrom"
+text = '''
+Attack Shred [Colorless,Colorless,Colorless] 70: This attack's damage isn't affected by any effects on your opponent's Active Pokémon.
+Attack Rampaging Thunder [Fire,Lightning,Lightning,Colorless] 250: During your next turn, this Pokémon can't use attacks.'''
+status = "provisional"
+
+[[attacks]]
+name = "Shred"
+ignore_defender_effects = true
+
+[[attacks]]
+name = "Rampaging Thunder"
+steps = [{ next_turn = { effect = "this_cant_attack", during = "your_next_turn" } }]

@@ -1,0 +1,8 @@
+name = "Transformation Tome"
+text = '''
+You must play 2 Transformation Tome cards at once. (This effect works one time for 2 cards.) Choose a Basic Pokémon in your discard pile and switch it with 1 of your Basic Pokémon in play. Any attached cards, damage counters, Special Conditions, turns in play, and any other effects remain on the new Pokémon.'''
+status = "provisional"
+
+[play]
+requires = ["copy_in_hand", "basic_in_discard_and_play"]
+steps = ["tome_swap"]

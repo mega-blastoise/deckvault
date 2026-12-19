@@ -1,0 +1,9 @@
+name = "N's Reshiram"
+text = '''
+Attack Powerful Rage [Fire,Lightning] 20×: This attack does 20 damage for each damage counter on this Pokémon.
+Attack Virtuous Flame [Fire,Fire,Lightning,Colorless] 170:'''
+status = "provisional"
+
+[[attacks]]
+name = "Powerful Rage"
+steps = [{ damage_per = { amount = 20, count = "counters_on_this" } }]

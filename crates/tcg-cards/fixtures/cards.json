@@ -7056,5 +7056,341 @@
 "number": "63",
 "weaknesses": [],
 "resistances": []
+},
+{
+"id": "sv8pt5-95",
+"name": "Binding Mochi",
+"supertype": "Trainer",
+"subtypes": [
+"Pokémon Tool"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Attacks used by the Poisoned Pokémon this card is attached to do 40 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).",
+"You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached."
+],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "95",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "me2pt5-255",
+"name": "Black Belt's Training",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance).",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "me2pt5",
+"number": "255",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "sv8-177",
+"name": "Gravity Mountain",
+"supertype": "Trainer",
+"subtypes": [
+"Stadium"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Each Stage 2 Pokémon in play (both yours and your opponent's) gets -30 HP.",
+"You may play only 1 Stadium card during your turn. Put it into the Active Spot, and discard it if another Stadium comes into play. A Stadium with the same name can't be played."
+],
+"regulationMark": "H",
+"setId": "sv8",
+"number": "177",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "sv8pt5-173",
+"name": "Janine's Secret Art",
+"supertype": "Trainer",
+"subtypes": [
+"Supporter"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"Choose up to 2 of your Darkness Pokémon. For each of those Pokémon, search your deck for a Basic Darkness Energy card and attach it to that Pokémon. Then, shuffle your deck. If you attached Energy to your Active Pokémon in this way, it is now Poisoned.",
+"You may play only 1 Supporter card during your turn."
+],
+"regulationMark": "H",
+"setId": "sv8pt5",
+"number": "173",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "sv9-27",
+"name": "N's Darmanitan",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1"
+],
+"hp": 140,
+"types": [
+"Fire"
+],
+"evolvesFrom": "N's Darumaka",
+"convertedRetreatCost": 3,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "30×",
+"name": "Back Draft",
+"text": "This attack does 30 damage for each Basic Energy card in your opponent's discard pile."
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Fire",
+"Fire",
+"Colorless"
+],
+"damage": "90",
+"name": "Flamebody Cannon",
+"text": "Discard all Energy from this Pokémon, and this attack also does 90 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)"
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "27",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv9-26",
+"name": "N's Darumaka",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 80,
+"types": [
+"Fire"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 2,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Colorless",
+"Colorless"
+],
+"damage": "20",
+"name": "Rolling Tackle",
+"text": ""
+},
+{
+"convertedEnergyCost": 3,
+"cost": [
+"Fire",
+"Fire",
+"Colorless"
+],
+"damage": "50",
+"name": "Flare",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "26",
+"weaknesses": [
+{
+"type": "Water",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv9-96",
+"name": "N's Purrloin",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Darkness"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Darkness",
+"Colorless"
+],
+"damage": "30",
+"name": "Thieving Swipe",
+"text": "Your opponent reveals their hand, and you choose a card you find there and put it on the bottom of their deck."
+}
+],
+"rules": [],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "96",
+"weaknesses": [
+{
+"type": "Grass",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv9-98",
+"name": "N's Zoroark ex",
+"supertype": "Pokémon",
+"subtypes": [
+"Stage 1",
+"ex"
+],
+"hp": 280,
+"types": [
+"Darkness"
+],
+"evolvesFrom": "N's Zorua",
+"convertedRetreatCost": 2,
+"abilities": [
+{
+"name": "Trade",
+"text": "You must discard a card from your hand in order to use this Ability. Once during your turn, you may draw 2 cards.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Darkness",
+"Darkness"
+],
+"damage": "",
+"name": "Night Joker",
+"text": "Choose 1 of your Benched N's Pokémon's attacks and use it as this attack."
+}
+],
+"rules": [
+"Pokémon ex rule: When your Pokémon ex is Knocked Out, your opponent takes 2 Prize cards."
+],
+"regulationMark": "I",
+"setId": "sv9",
+"number": "98",
+"weaknesses": [
+{
+"type": "Grass",
+"value": "×2"
+}
+],
+"resistances": []
+},
+{
+"id": "sv6-131",
+"name": "Tatsugiri",
+"supertype": "Pokémon",
+"subtypes": [
+"Basic"
+],
+"hp": 70,
+"types": [
+"Dragon"
+],
+"evolvesFrom": null,
+"convertedRetreatCost": 1,
+"abilities": [
+{
+"name": "Attract Customers",
+"text": "Once during your turn, if this Pokémon is in the Active Spot, you may look at the top 6 cards of your deck, reveal a Supporter card you find there, and put it into your hand. Shuffle the other cards back into your deck.",
+"type": "Ability"
+}
+],
+"attacks": [
+{
+"convertedEnergyCost": 2,
+"cost": [
+"Fire",
+"Water"
+],
+"damage": "50",
+"name": "Surf",
+"text": ""
+}
+],
+"rules": [],
+"regulationMark": "H",
+"setId": "sv6",
+"number": "131",
+"weaknesses": [],
+"resistances": []
+},
+{
+"id": "me4-83",
+"name": "Transformation Tome",
+"supertype": "Trainer",
+"subtypes": [
+"Item"
+],
+"hp": null,
+"types": [],
+"evolvesFrom": null,
+"convertedRetreatCost": null,
+"abilities": [],
+"attacks": [],
+"rules": [
+"You must play 2 Transformation Tome cards at once. (This effect works one time for 2 cards.)\n \nChoose a Basic Pokémon in your discard pile and switch it with 1 of your Basic Pokémon in play. Any attached cards, damage counters, Special Conditions, turns in play, and any other effects remain on the new Pokémon."
+],
+"regulationMark": "J",
+"setId": "me4",
+"number": "83",
+"weaknesses": [],
+"resistances": []
 }
 ]
