@@ -1,0 +1,16 @@
+name = "Wellspring Mask Ogerpon ex"
+text = '''
+Attack Sob [Colorless] 20: During your opponent's next turn, the Defending Pokémon can't retreat.
+Attack Torrential Pump [Water,Colorless,Colorless] 100: You may shuffle 3 Energy attached to this Pokémon into your deck. If you do, this attack also does 120 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)'''
+status = "provisional"
+
+[[attacks]]
+name = "Sob"
+steps = [{ next_turn = { effect = "cant_retreat", on = "defending" } }]
+
+[[attacks]]
+name = "Torrential Pump"
+steps = [
+  { shuffle_this_energy_into_deck = { n = 3 } },
+  { if = { cond = "previous_step_moved_any", then = [{ damage_opponent_pokemon = { amount = 120, benched = true } }] } },
+]

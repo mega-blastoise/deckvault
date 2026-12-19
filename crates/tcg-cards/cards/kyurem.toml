@@ -1,0 +1,13 @@
+name = "Kyurem"
+text = '''
+Ability Plasma Bane: If your opponent has any cards in their discard pile that have "Colress" in the name, this Pokémon can use the Trifrost attack for Colorless.
+Attack Trifrost [Water,Water,Metal,Metal,Colorless] : Discard all Energy from this Pokémon. This attack does 110 damage to 3 of your opponent's Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)'''
+status = "provisional"
+notes = ["Plasma Bane is not modelled: no card in the simulated pool has Colress in its name."]
+
+[[attacks]]
+name = "Trifrost"
+steps = [
+  { discard_this_energy = { n = 255 } },
+  { damage_opponent_pokemon = { amount = 110, count = 3 } },
+]

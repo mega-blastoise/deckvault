@@ -1,0 +1,8 @@
+name = "Energy Switch"
+text = '''
+Move a Basic Energy from 1 of your Pokémon to another of your Pokémon.'''
+status = "provisional"
+
+[play]
+requires = ["can_move_basic_energy"]
+steps = [{ move_energy = { basic = true } }]

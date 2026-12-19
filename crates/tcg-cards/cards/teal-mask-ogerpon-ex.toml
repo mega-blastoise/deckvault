@@ -16,4 +16,4 @@ steps = [
 
 [[attacks]]
 name = "Myriad Leaf Shower"
-steps = [{ todo = { note = "30 more damage for each Energy attached to both Active Pokémon" } }]
+steps = [{ damage_per = { amount = 30, count = "energy_on_actives", add = true } }]

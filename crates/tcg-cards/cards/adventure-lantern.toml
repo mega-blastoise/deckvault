@@ -1,0 +1,5 @@
+name = "Adventure Lantern"
+text = '''
+Search your deck for a Basic Fire Energy card and a Basic Lightning Energy card, reveal them, and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+continuous = [{ todo = { note = "Card data lists a Pokémon Tool with Item text (search for a Basic Fire and a Basic Lightning Energy); left inert until the printing is confirmed" } }]

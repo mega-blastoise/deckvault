@@ -1,0 +1,12 @@
+name = "Joltik"
+text = '''
+Attack Jolting Charge [Colorless] : Search your deck for up to 2 Basic Grass Energy cards and up to 2 Basic Lightning Energy cards and attach them to your Pokémon in any way you like. Then, shuffle your deck.'''
+status = "provisional"
+
+[[attacks]]
+name = "Jolting Charge"
+steps = [
+  { search_each = { slots = [{ basic_energy = true, energy_type = "grass" }, { basic_energy = true, energy_type = "grass" }, { basic_energy = true, energy_type = "lightning" }, { basic_energy = true, energy_type = "lightning" }], to = "selection" } },
+  { attach_selection = { to = "your_pokemon" } },
+  "shuffle_deck",
+]

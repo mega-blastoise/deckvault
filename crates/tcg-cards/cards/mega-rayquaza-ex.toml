@@ -1,0 +1,20 @@
+name = "Mega Rayquaza ex"
+text = '''
+Ability Ruler's Roar: Once during your turn, when you play this Pokémon from your hand onto your Bench, you may use this Ability. Look at the top 4 cards of your deck and attach a Basic Energy card you find there to this Pokémon. Shuffle the other cards and put them on the bottom of your deck.
+Attack Storm Emerald [Fire,Lightning,Colorless] 50×: This attack does 50 damage for each Fire Energy and each Lightning Energy attached to all of your Pokémon.'''
+status = "provisional"
+
+[[abilities]]
+name = "Ruler's Roar"
+trigger = "on_play_to_bench"
+steps = [
+  { look_top = { n = 4, pick = { filter = { basic_energy = true }, max = 1, up_to = true, to = "selection" }, rest = "deck_bottom" } },
+  { attach_selection = { to = "this" } },
+]
+
+[[attacks]]
+name = "Storm Emerald"
+steps = [
+  { damage_per = { amount = 50, count = { energy_in_play = { energy_type = "fire" } } } },
+  { damage_per = { amount = 50, count = { energy_in_play = { energy_type = "lightning" } }, add = true } },
+]

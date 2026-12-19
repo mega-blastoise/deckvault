@@ -1,0 +1,18 @@
+name = "Talonflame ex"
+text = '''
+Ability Excited Dive: Once during your turn, if this Pokémon is in your hand, and if you have any Colorless Mega Evolution Pokémon ex in play, you may use this Ability. Put this Pokémon onto your Bench.
+Attack Talon Hunt [Colorless,Colorless] 150: You may search your deck for up to 2 cards and put them into your hand. Then, shuffle your deck.'''
+status = "provisional"
+
+[[abilities]]
+name = "Excited Dive"
+trigger = "from_hand"
+requires = [{ in_play = { filter = { mega = true, pokemon_type = "colorless" } } }]
+steps = ["bench_this_from_hand"]
+
+[[attacks]]
+name = "Talon Hunt"
+steps = [
+  { search = { max = 2, up_to = true, to = "hand" } },
+  "shuffle_deck",
+]

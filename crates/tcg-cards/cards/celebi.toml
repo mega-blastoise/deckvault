@@ -1,0 +1,12 @@
+name = "Celebi"
+text = '''
+Attack Traverse Time [Grass] : Search your deck for up to 3 in any combination of Grass Pokémon and Stadium cards, reveal them, and put them into your hand. Then, shuffle your deck.
+Attack Solar Cutter [Grass] 30:'''
+status = "provisional"
+
+[[attacks]]
+name = "Traverse Time"
+steps = [
+  { search = { filter = { any_of = [{ supertype = "pokemon", pokemon_type = "grass" }, { trainer = "stadium" }] }, max = 3, up_to = true, to = "hand", reveal = true } },
+  "shuffle_deck",
+]

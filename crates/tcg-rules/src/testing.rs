@@ -42,6 +42,17 @@ pub struct Board {
     goldfish: bool,
 }
 
+impl Board {
+    /// A board on a custom catalog (for definitions that differ from the
+    /// bundled ones).
+    pub fn with_catalog(cat: Arc<Catalog>) -> Self {
+        Board {
+            cat,
+            ..Default::default()
+        }
+    }
+}
+
 impl Default for Board {
     fn default() -> Self {
         Board {

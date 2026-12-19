@@ -1,0 +1,9 @@
+name = "Blowtorch"
+text = '''
+You can use this card only if you discard a Basic Fire Energy card from your hand. Discard a Pokémon Tool or Special Energy card from 1 of your opponent's Pokémon, or discard a Stadium in play.'''
+status = "provisional"
+
+[play]
+requires = ["tool_special_energy_or_stadium"]
+cost = [{ discard = { from = "hand", filter = { basic_energy = true, energy_type = "fire" }, max = 1 } }]
+steps = ["discard_opponent_tool_energy_or_stadium"]

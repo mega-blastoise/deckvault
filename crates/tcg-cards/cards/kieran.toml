@@ -1,0 +1,12 @@
+name = "Kieran"
+text = '''
+Choose 1: • Switch your Active Pokémon with 1 of your Benched Pokémon. • During this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon ex and Active Pokémon V (before applying Weakness and Resistance).'''
+status = "provisional"
+
+[[play.modes]]
+label = "Switch your Active Pokémon"
+steps = [{ switch = { who = "you" } }]
+
+[[play.modes]]
+label = "+30 to the opponent's Active Pokémon ex this turn"
+steps = [{ next_turn = { effect = { attacks_do_more = { amount = 30, defender_ex = true } }, during = "this_turn" } }]

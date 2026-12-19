@@ -110,6 +110,8 @@ pub struct CardInfo {
     pub mega: bool,
     /// Tera Pokémon: no attack damage while on the Bench.
     pub tera: bool,
+    /// Future Pokémon (Iron Thorns ex): unaffected by Initialization.
+    pub future: bool,
     pub ace_spec: bool,
     /// Prize cards the opponent takes when this Pokémon is Knocked Out.
     pub prize_value: u8,
@@ -130,6 +132,10 @@ pub struct CardInfo {
 }
 
 impl CardInfo {
+    pub fn basic_energy(&self) -> bool {
+        matches!(self.kind, Kind::Energy { basic: true })
+    }
+
     pub fn is_basic_pokemon(&self) -> bool {
         matches!(
             self.kind,
@@ -320,6 +326,7 @@ impl Catalog {
             ex: has("ex"),
             mega: has("MEGA"),
             tera: has("Tera"),
+            future: has("Future"),
             ace_spec: has("ACE SPEC"),
             // Rulebook: Mega Evolution Pokémon ex, VMAX, TAG TEAM and V-UNION
             // give up 3; ex, EX, GX, V and VSTAR give up 2.
@@ -452,6 +459,7 @@ impl Catalog {
             && f.rule_box.is_none_or(|r| c.rule_box == r)
             && f.ex.is_none_or(|e| c.ex == e)
             && f.mega.is_none_or(|m| c.mega == m)
+            && f.tera.is_none_or(|t| c.tera == t)
             && f.name.as_ref().is_none_or(|n| &c.name == n);
         ok && (f.any_of.is_empty() || f.any_of.iter().any(|g| self.matches(i, g)))
     }

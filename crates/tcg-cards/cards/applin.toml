@@ -1,0 +1,8 @@
+name = "Applin"
+text = '''
+Attack Tumbling Attack [Grass] 10+: Flip a coin. If heads, this attack does 20 more damage.'''
+status = "provisional"
+
+[[attacks]]
+name = "Tumbling Attack"
+steps = [{ flip = { heads = [{ add_damage = { amount = 20 } }] } }]

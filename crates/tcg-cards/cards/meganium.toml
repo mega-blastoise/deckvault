@@ -1,0 +1,6 @@
+name = "Meganium"
+text = '''
+Ability Wild Growth: Each Basic Grass Energy attached to all of your Pokémon provides GrassGrass Energy. The effect of Wild Growth doesn't stack.
+Attack Solar Beam [Grass,Grass,Colorless,Colorless] 140:'''
+status = "provisional"
+continuous = [{ basic_energy_provides_two = { energy_type = "grass" } }]

@@ -1,0 +1,19 @@
+name = "Hydrapple ex"
+text = '''
+Ability Ripening Charge: Once during your turn, you may attach a Basic Grass Energy card from your hand to 1 of your Pokémon. If you attached Energy to a Pokémon in this way, heal 30 damage from that Pokémon.
+Attack Syrup Storm [Colorless,Colorless] 30+: This attack does 30 more damage for each Grass Energy attached to all of your Pokémon.'''
+status = "provisional"
+
+[[abilities]]
+name = "Ripening Charge"
+trigger = "activated"
+once_per_turn = true
+requires = [{ has = { zone = "hand", filter = { basic_energy = true, energy_type = "grass" } } }]
+steps = [
+  { attach = { from = "hand", filter = { basic_energy = true, energy_type = "grass" }, max = 1, to = "your_pokemon" } },
+  { if = { cond = "previous_step_moved_any", then = [{ heal = { amount = 30, that_pokemon = true } }] } },
+]
+
+[[attacks]]
+name = "Syrup Storm"
+steps = [{ damage_per = { amount = 30, count = { energy_in_play = { energy_type = "grass" } }, add = true } }]

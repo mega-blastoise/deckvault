@@ -9,6 +9,7 @@ const DUNSPARCE: &str = "sv9-120";
 const BUNEARY: &str = "me2-83";
 const LOPUNNY: &str = "me2-84";
 const MEW_EX: &str = "me55-66";
+const MUNKIDORI: &str = "me2pt5-99";
 const PSY: &str = "swsh12pt5-156";
 const PRISM: &str = "zsv10pt5-86";
 const BATTLE_CAGE: &str = "me2-85";
@@ -33,7 +34,7 @@ bench = [
 ]
 evolve = ["Mega Lopunny ex", "Dudunsparce"]
 energy_to = ["Mega Lopunny ex", "Fan Rotom"]
-reserve = [{ card = "Prism Energy", only_on = ["Mew ex"] }]
+reserve = [{ card = "Prism Energy", only_on = ["Mew ex", "Munkidori"] }]
 first_turn_attack = { pokemon = "Fan Rotom", needs_in_hand = ["Mega Lopunny ex"], energy_in_hand = 2 }
 supporters = ["Lillie's Determination", "Hilda"]
 tools = [
@@ -128,14 +129,56 @@ fn never_plays_cards_on_the_never_list() {
 }
 
 #[test]
-fn reserved_energy_stays_in_hand() {
+fn reserved_energy_stays_in_hand_while_its_pokemon_needs_it() {
     let g = Board::default()
         .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[])
+        .bench(MUNKIDORI, &[PRISM])
+        .hand(&[PRISM, MUNKIDORI])
+        .deck(&[PSY])
+        .build();
+    let mut p = scripted();
+    let picked = picks(&g, &mut p);
+    assert!(
+        !picked[0].starts_with("Action(AttachEnergy"),
+        "kept for the Munkidori in hand: {picked:?}"
+    );
+}
+
+#[test]
+fn reserved_energy_goes_on_the_pokemon_it_is_kept_for() {
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(MUNKIDORI, &[])
         .bench(BUNEARY, &[])
         .hand(&[PRISM])
         .deck(&[PSY])
         .build();
-    assert_eq!(picks(&g, &mut scripted()), ["Action(EndTurn)"]);
+    play_turn(&mut g, &mut scripted());
+    let m = g.players[0]
+        .bench
+        .iter()
+        .find(|s| g.info(s.top()).name == "Munkidori")
+        .unwrap();
+    assert_eq!(m.energy.len(), 1);
+}
+
+#[test]
+fn reserved_energy_is_ordinary_when_nothing_needs_it() {
+    // Mew ex is on the plan's never list, so it doesn't count.
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[])
+        .hand(&[PRISM, MEW_EX])
+        .deck(&[PSY])
+        .build();
+    play_turn(&mut g, &mut scripted());
+    let b = g.players[0]
+        .bench
+        .iter()
+        .find(|s| g.info(s.top()).name == "Buneary")
+        .unwrap();
+    assert_eq!(b.energy.len(), 1);
 }
 
 #[test]
@@ -413,4 +456,33 @@ fn lillie_on_turn_1_going_second() {
         .turn(1)
         .build();
     assert_eq!(first_trainer(&mut g), "Lillie's Determination");
+}
+
+#[test]
+fn ultra_ball_keeps_the_best_supporter() {
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[])
+        .hand(&[ULTRA_BALL, LILLIE, HILDA, PSY])
+        .deck(&[LOPUNNY, GENESECT, PSY])
+        .turn(3)
+        .build();
+    play(&mut g, "Ultra Ball");
+    let mut d = picks(&g, &mut scripted());
+    d.sort();
+    assert_eq!(d, ["Hilda", "Psychic Energy"]);
+}
+
+#[test]
+fn ultra_ball_finds_the_main_attacker_once_it_can_evolve() {
+    let mut g = Board::default()
+        .active(FAN_ROTOM, &[])
+        .bench(BUNEARY, &[PSY])
+        .hand(&[ULTRA_BALL, PSY, PSY])
+        .deck(&[LOPUNNY, GENESECT, PSY])
+        .turn(3)
+        .build();
+    // Two other cards in hand: the discard is forced.
+    play(&mut g, "Ultra Ball");
+    assert_eq!(picks(&g, &mut scripted()), ["Mega Lopunny ex"]);
 }

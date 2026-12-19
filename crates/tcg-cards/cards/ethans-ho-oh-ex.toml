@@ -1,0 +1,17 @@
+name = "Ethan's Ho-Oh ex"
+text = '''
+Ability Golden Flame: Once during your turn, you may attach up to 2 Basic Fire Energy cards from your hand to 1 of your Benched Ethan's Pokémon.
+Attack Shining Feathers [Fire,Fire,Fire,Fire] 160: Heal 50 damage from each of your Pokémon.'''
+status = "provisional"
+
+[[abilities]]
+name = "Golden Flame"
+trigger = "activated"
+once_per_turn = true
+steps = [
+  { attach = { from = "hand", filter = { basic_energy = true, energy_type = "fire" }, max = 2, up_to = true, to = "your_benched_ethans" } },
+]
+
+[[attacks]]
+name = "Shining Feathers"
+steps = [{ heal_each = { amount = 50 } }]

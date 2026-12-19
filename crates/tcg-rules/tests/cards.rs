@@ -655,8 +655,27 @@ fn lopunny_gale_thrust_without_moving() {
 
 #[test]
 fn todo_text_stops_the_game_instead_of_doing_nothing() {
-    // Myriad Leaf Shower's bonus is still a placeholder.
-    let mut g = Board::default()
+    // Every bundled attack is defined now, so make Myriad Leaf Shower's bonus
+    // a placeholder again in a catalog of our own.
+    let mut defs: Vec<_> = tcg_cards::definitions()
+        .unwrap()
+        .into_iter()
+        .map(|(_, d)| d)
+        .collect();
+    let teal = defs
+        .iter_mut()
+        .find(|d| d.name == "Teal Mask Ogerpon ex")
+        .unwrap();
+    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../tcg-cards/cards/teal-mask-ogerpon-ex.toml"))
+        .unwrap()
+        .replace(
+            r#"steps = [{ damage_per = { amount = 30, count = "energy_on_actives", add = true } }]"#,
+            r#"steps = [{ todo = { note = "30 more damage for each Energy attached to both Active Pokémon" } }]"#,
+        );
+    *teal = tcg_effects::parse(&src).unwrap();
+    let records = tcg_rules::Catalog::records_from_json(tcg_cards::fixtures::CARDS_JSON).unwrap();
+    let cat = std::sync::Arc::new(tcg_rules::Catalog::new(&records, &defs).unwrap());
+    let mut g = Board::with_catalog(cat)
         .active(OGERPON, &[GRASS, GRASS, GRASS])
         .deck(&[PSY; 3])
         .build();

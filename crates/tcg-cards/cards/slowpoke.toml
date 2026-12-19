@@ -1,0 +1,9 @@
+name = "Slowpoke"
+text = '''
+Attack Dangle Tail [Colorless] : Put a Pokémon from your discard pile into your hand.
+Attack Tackle [Psychic,Colorless] 30:'''
+status = "provisional"
+
+[[attacks]]
+name = "Dangle Tail"
+steps = [{ search = { from = "discard", filter = { supertype = "pokemon" }, max = 1, to = "hand" } }]

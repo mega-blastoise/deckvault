@@ -9,7 +9,7 @@ pub use versus::{versus_game, VersusRecord};
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use tcg_effects::{Stage, TrainerKind, Trigger};
+use tcg_effects::{Continuous, Dest, Stage, Step, TrainerKind, Trigger};
 use tcg_rules::catalog::Kind;
 use tcg_rules::{
     can_pay, Action, CardIdx, Catalog, Constraint, Coverage, Decision, Event, Game, Inst,
@@ -105,7 +105,24 @@ impl Goldfish {
                 } else {
                     12
                 };
-                base - 15 * have
+                // Never one Knock Out from losing: with an opponent, keep
+                // backups on the Bench (or Basics in hand to bench).
+                let backups = obs.bench(obs.me).len() as i32
+                    + obs
+                        .hand()
+                        .iter()
+                        .filter(|&&h| h != c && obs.info(h).is_basic_pokemon())
+                        .count() as i32;
+                let thin = if !Self::has_opponent(obs) {
+                    0
+                } else {
+                    match backups {
+                        0 => 70,
+                        1 => 30,
+                        _ => 0,
+                    }
+                };
+                base - 15 * have + thin
             }
             Kind::Pokemon { stage } => {
                 let from = info.evolves_from.as_deref().unwrap_or("");
@@ -116,6 +133,11 @@ impl Goldfish {
                         .get(from)
                         .is_some_and(|b| in_play.contains(&b.as_str()));
                 (if ready || candy_ready { 55 } else { 25 }) - 20 * in_hand(&info.name)
+            }
+            Kind::Trainer(TrainerKind::Supporter)
+                if !obs.supporter_played() && Self::gusts(obs, c) && Self::gust_ready(obs) =>
+            {
+                70
             }
             Kind::Trainer(TrainerKind::Supporter) => {
                 if obs
@@ -129,6 +151,18 @@ impl Goldfish {
                 }
             }
             Kind::Trainer(TrainerKind::Item) => 20,
+            // Festival Grounds while a Festival Lead Pokémon is in play and
+            // it isn't: it doubles the attacks.
+            Kind::Trainer(TrainerKind::Stadium)
+                if info.name == "Festival Grounds"
+                    && obs
+                        .stadium()
+                        .is_none_or(|st| obs.info(st).name != info.name)
+                    && in_hand(&info.name) == 0
+                    && Self::festival_lead_in_play(obs) =>
+            {
+                90
+            }
             Kind::Trainer(_) => 5,
             Kind::Energy { .. } => {
                 if obs
@@ -149,7 +183,7 @@ impl Goldfish {
     }
 
     /// The best attack the slot could reach if it had one more Energy `e`.
-    fn gains_attack(obs: &Observation, s: &Slot, e: Inst) -> bool {
+    pub(crate) fn gains_attack(obs: &Observation, s: &Slot, e: Inst) -> bool {
         let info = obs.info(s.top());
         let mut prov = obs.provided(s);
         let before = info
@@ -235,6 +269,15 @@ impl Goldfish {
                 if leaves && obs.bench(me).is_empty() {
                     return None;
                 }
+                let draws = obs
+                    .info(s.top())
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.get(n as usize))
+                    .is_some_and(|ab| Self::draws(&ab.steps));
+                if draws && Self::low_deck(obs) {
+                    return None;
+                }
                 85
             }
             Action::PlayTrainer(c) => {
@@ -252,11 +295,18 @@ impl Goldfish {
                     }
                     (_, "Rare Candy") => 88,
                     (_, "Ultra Ball") => {
-                        if obs.hand().len() >= 5 {
+                        if obs.hand().len() >= 5
+                            || (obs.hand().len() >= 3 && Self::missing_evolution(obs))
+                        {
                             60
                         } else {
                             return None;
                         }
+                    }
+                    (Kind::Trainer(TrainerKind::Stadium), "Festival Grounds")
+                        if Self::festival_lead_in_play(obs) =>
+                    {
+                        80
                     }
                     (Kind::Trainer(TrainerKind::Item), _) => 70,
                     (Kind::Trainer(TrainerKind::Supporter), _) => 45,
@@ -264,6 +314,8 @@ impl Goldfish {
                 }
             }
             Action::PlayBasic(c) => 40 + Self::want(obs, c).max(0) / 2,
+            // Excited Dive and the like: a free Pokémon onto the Bench.
+            Action::UseHandAbility(c, _) => 45 + Self::want(obs, c).max(0) / 2,
             Action::AttachEnergy(e, slot) => {
                 let s = obs.slot(me, slot)?;
                 let gain = if Self::gains_attack(obs, s, e) { 25 } else { 0 };
@@ -272,13 +324,65 @@ impl Goldfish {
                 }
                 40 + gain + (Self::top_attack(obs, s) / 20) as i32
             }
-            Action::AttachTool(..) => 20,
+            Action::AttachTool(t, slot) => {
+                let s = obs.slot(me, slot)?;
+                let is_active = active.is_some_and(|a| a.id == slot);
+                let tinfo = obs.info(s.top());
+                let effects = obs
+                    .info(t)
+                    .def
+                    .as_ref()
+                    .map(|d| d.continuous.clone())
+                    .unwrap_or_default();
+                let mut score = 20;
+                for c in effects.iter() {
+                    match c {
+                        // Damage Tools on a Pokémon that attacks, the Active
+                        // first (Brave Bangle on Dipplin, not Thwackey).
+                        Continuous::AttackBonus { no_rule_box, .. } => {
+                            if *no_rule_box && tinfo.rule_box {
+                                return None;
+                            }
+                            // Held until the Active attacks now and is the
+                            // best damage dealer in play.
+                            let now = Self::damage(obs, s, false);
+                            if !is_active || now == 0 || now < Self::best_benched_damage(obs) {
+                                return None;
+                            }
+                            score = 50;
+                        }
+                        Continuous::RetreatCost { .. } => {
+                            score = if is_active && obs.retreat_cost(s) > 0 {
+                                40
+                            } else {
+                                10
+                            };
+                        }
+                        Continuous::Hp { .. } => {
+                            score = if is_active { 35 } else { 20 };
+                        }
+                        _ => {}
+                    }
+                }
+                score
+            }
             Action::Retreat(to) => {
                 let s = obs.slot(me, to)?;
                 if Self::damage(obs, s, true) > active_dmg
                     && obs.retreat_cost(active?) <= active?.energy.len()
                 {
                     72
+                } else if active_dmg == 0
+                    && Self::best_benched_damage(obs) == 0
+                    && obs.retreat_cost(active?) == 0
+                    && Self::active_only_ability(obs, s)
+                    && !Self::active_only_ability(obs, active?)
+                {
+                    // A free pivot into an Ability usable only from the
+                    // Active Spot (Run Errand) when the Active can't attack.
+                    // Before other abilities, Items and Supporters, so its
+                    // draw comes first.
+                    95
                 } else {
                     return None;
                 }
@@ -290,6 +394,10 @@ impl Goldfish {
                 if obs.info(s.top()).coverage == Coverage::Partial {
                     return None;
                 }
+                if Self::seeks(obs, s.top(), n as usize) {
+                    obs.attack_damage(s, s.top(), n as usize, false)?;
+                    return Some(10 + Self::seek_value(obs, s, obs.known_top()) / 10);
+                }
                 10 + (obs.attack_damage(s, s.top(), n as usize, false)? / 10) as i32
             }
             Action::CopiedAttack(from, n) => {
@@ -300,7 +408,293 @@ impl Goldfish {
                 }
                 10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
             }
+            // Used just before a Seek Inspiration attack (see stack_first).
+            Action::UseStadium => return None,
             Action::EndTurn => 1,
+        })
+    }
+
+    /// Attack `n` of `card` is Seek Inspiration.
+    pub(crate) fn seeks(obs: &Observation, card: Inst, n: usize) -> bool {
+        let info = obs.info(card);
+        let Some(a) = info.attacks.get(n) else {
+            return false;
+        };
+        info.def.as_ref().is_some_and(|d| {
+            d.attacks
+                .iter()
+                .any(|x| x.name == a.name && matches!(x.steps.first(), Some(Step::SeekInspiration)))
+        })
+    }
+
+    /// Damage attack `n` of `card` would do if used by `s` (cost ignored),
+    /// counting spread damage to the opponent's other Pokémon.
+    fn attack_value(obs: &Observation, s: &Slot, card: Inst, n: usize) -> i32 {
+        let info = obs.info(card);
+        let Some(a) = info.attacks.get(n) else {
+            return 0;
+        };
+        let mut v = i32::from(obs.attack_damage_free(s, card, n).unwrap_or(0));
+        let opp = 1 - obs.me;
+        let steps = info
+            .def
+            .as_ref()
+            .and_then(|d| d.attacks.iter().find(|x| x.name == a.name))
+            .map(|x| x.steps.clone());
+        for st in steps.iter().flat_map(|x| x.iter()) {
+            match st {
+                Step::DamageOpponentPokemon {
+                    amount,
+                    count,
+                    benched,
+                    filter,
+                } => {
+                    let targets = obs
+                        .active(opp)
+                        .into_iter()
+                        .filter(|_| !*benched)
+                        .chain(obs.bench(opp))
+                        .filter(|t| obs.catalog().matches(obs.idx(t.top()), filter))
+                        .count();
+                    v += i32::from(*amount) * targets.min(usize::from(*count)) as i32;
+                }
+                Step::PlaceCounters { n, .. } => v += 10 * i32::from(*n),
+                Step::DamageThis { amount } => v -= i32::from(*amount) / 2,
+                _ => {}
+            }
+        }
+        v
+    }
+
+    /// The best attack a discarded `card` lends to Seek Inspiration from `s`.
+    fn copy_value(obs: &Observation, s: &Slot, card: Inst) -> i32 {
+        let info = obs.info(card);
+        if !matches!(info.kind, Kind::Pokemon { .. }) || info.rule_box {
+            return 0;
+        }
+        (0..info.attacks.len())
+            .map(|n| Self::attack_value(obs, s, card, n))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Expected damage of Seek Inspiration from `s`: the known top card's
+    /// attack, else the average over the cards not yet seen.
+    fn seek_value(obs: &Observation, s: &Slot, top: Option<Inst>) -> i32 {
+        if let Some(c) = top {
+            return Self::copy_value(obs, s, c);
+        }
+        let mut unseen: Vec<CardIdx> = obs.my_decklist().to_vec();
+        let me = obs.me;
+        let seen = obs.hand().iter().chain(obs.discard(me)).copied().chain(
+            obs.active(me)
+                .into_iter()
+                .chain(obs.bench(me))
+                .flat_map(|t| t.cards()),
+        );
+        for c in seen {
+            if let Some(i) = unseen.iter().position(|&x| x == obs.idx(c)) {
+                unseen.swap_remove(i);
+            }
+        }
+        if unseen.is_empty() {
+            return 0;
+        }
+        let total: i32 = unseen
+            .iter()
+            .map(|&ci| {
+                let info = obs.catalog().get(ci);
+                if !matches!(info.kind, Kind::Pokemon { .. }) || info.rule_box {
+                    return 0;
+                }
+                obs.hand()
+                    .iter()
+                    .chain(obs.discard(me))
+                    .find(|&&c| obs.idx(c) == ci)
+                    .map_or(
+                        info.attacks
+                            .iter()
+                            .map(|a| i32::from(a.base))
+                            .max()
+                            .unwrap_or(0),
+                        |&c| Self::copy_value(obs, s, c),
+                    )
+            })
+            .sum();
+        total / unseen.len() as i32
+    }
+
+    /// The copied attack that does the most (Seek Inspiration).
+    pub(crate) fn copy_attack_choice(obs: &Observation, d: &Decision) -> usize {
+        let (Some(s), Some(ci)) = (obs.active(obs.me), d.source) else {
+            return 0;
+        };
+        let card = obs
+            .discard(obs.me)
+            .iter()
+            .rev()
+            .copied()
+            .find(|&c| obs.idx(c) == ci);
+        let Some(card) = card else { return 0 };
+        (0..d.options.len())
+            .max_by_key(|&i| match d.options[i] {
+                Opt::Mode(n) => Self::attack_value(obs, s, card, n as usize),
+                _ => i32::MIN,
+            })
+            .unwrap_or(0)
+    }
+
+    /// Before a Seek Inspiration attack, use a Stadium that puts the best
+    /// lender from hand on top of the deck (Academy at Night).
+    pub(crate) fn stack_first(obs: &Observation, d: &Decision, chosen: usize) -> usize {
+        // A lender put on top of the deck this turn: attack before a draw or
+        // shuffle takes it away.
+        if let (Some(s), Some(top)) = (obs.active(obs.me), obs.known_top()) {
+            let seek = d.options.iter().position(|o| {
+                matches!(o, Opt::Action(Action::Attack(n)) if Self::seeks(obs, s.top(), *n as usize))
+            });
+            if let Some(i) = seek {
+                let lent = Self::copy_value(obs, s, top);
+                let best_other = (0..obs.info(s.top()).attacks.len())
+                    .filter(|&n| !Self::seeks(obs, s.top(), n))
+                    .filter_map(|n| obs.attack_damage(s, s.top(), n, false))
+                    .max()
+                    .unwrap_or(0);
+                if lent > i32::from(best_other) {
+                    return i;
+                }
+            }
+        }
+        let Some(Opt::Action(Action::Attack(n))) = d.options.get(chosen) else {
+            return chosen;
+        };
+        let Some(s) = obs.active(obs.me) else {
+            return chosen;
+        };
+        if !Self::seeks(obs, s.top(), *n as usize) {
+            return chosen;
+        }
+        let Some(i) = d
+            .options
+            .iter()
+            .position(|o| matches!(o, Opt::Action(Action::UseStadium)))
+        else {
+            return chosen;
+        };
+        let now = Self::seek_value(obs, s, obs.known_top());
+        let best_in_hand = obs
+            .hand()
+            .iter()
+            .map(|&c| Self::copy_value(obs, s, c))
+            .max()
+            .unwrap_or(0);
+        if best_in_hand > now && Self::stadium_stacks(obs) {
+            i
+        } else {
+            chosen
+        }
+    }
+
+    fn stadium_stacks(obs: &Observation) -> bool {
+        obs.stadium().is_some_and(|st| {
+            obs.info(st).def.as_ref().is_some_and(|d| {
+                d.abilities
+                    .iter()
+                    .any(|a| a.steps.iter().any(Self::to_deck_top))
+            })
+        })
+    }
+
+    fn to_deck_top(st: &Step) -> bool {
+        matches!(
+            st,
+            Step::Search {
+                to: Dest::DeckTop,
+                ..
+            } | Step::MoveSelection {
+                to: Dest::DeckTop,
+                ..
+            }
+        )
+    }
+
+    /// Cards chosen to go on top of the deck while a Pokémon with Seek
+    /// Inspiration is in play: the best lenders first (the first chosen is
+    /// the top card).
+    pub(crate) fn stack_choice(obs: &Observation, d: &Decision) -> Option<Vec<usize>> {
+        if !matches!(
+            d.prompt,
+            Prompt::Search | Prompt::Pick | Prompt::MoveSelection
+        ) {
+            return None;
+        }
+        let src = obs.catalog().get(d.source?).def.as_ref()?;
+        let stacks = src
+            .play
+            .iter()
+            .flat_map(|p| p.steps.iter())
+            .chain(src.abilities.iter().flat_map(|a| a.steps.iter()))
+            .any(Self::to_deck_top);
+        if !stacks {
+            return None;
+        }
+        let me = obs.me;
+        let seeker =
+            obs.active(me).into_iter().chain(obs.bench(me)).find(|t| {
+                (0..obs.info(t.top()).attacks.len()).any(|n| Self::seeks(obs, t.top(), n))
+            })?;
+        let k = d.max.max(d.min).min(d.options.len());
+        Some(Self::top_k_by(obs, d, k, true, &|c| {
+            Self::copy_value(obs, seeker, c) * 10 + Self::want(obs, c).clamp(-9, 9)
+        }))
+    }
+
+    /// The Active Pokémon's best damage this turn, counting the Energy
+    /// still to be attached from hand (Boss's Orders comes before the
+    /// attachment).
+    fn damage_this_turn(obs: &Observation, s: &Slot) -> u16 {
+        let now = Self::damage(obs, s, false);
+        if obs.energy_attached() {
+            return now;
+        }
+        obs.hand()
+            .iter()
+            .filter(|&&e| matches!(obs.info(e).kind, Kind::Energy { .. }))
+            .map(|&e| {
+                let mut t = s.clone();
+                t.energy.push(e);
+                obs.best_damage(&t, false)
+            })
+            .max()
+            .unwrap_or(0)
+            .max(now)
+    }
+
+    /// One of your Pokémon in play has Festival Lead.
+    fn festival_lead_in_play(obs: &Observation) -> bool {
+        obs.active(obs.me)
+            .into_iter()
+            .chain(obs.bench(obs.me))
+            .any(|s| {
+                obs.info(s.top()).def.as_ref().is_some_and(|d| {
+                    d.continuous
+                        .iter()
+                        .any(|c| matches!(c, Continuous::FestivalLead))
+                })
+            })
+    }
+
+    /// A Pokémon in play could evolve into a card in your deck list that
+    /// isn't in your hand (the Stage 1 a lone Applin or Chikorita needs).
+    fn missing_evolution(obs: &Observation) -> bool {
+        let cat = obs.catalog();
+        let in_play = Self::names_in_play(obs);
+        obs.my_decklist().iter().any(|&i| {
+            let d = cat.get(i);
+            d.evolves_from
+                .as_deref()
+                .is_some_and(|f| in_play.contains(&f))
+                && !obs.hand().iter().any(|&h| obs.info(h).name == d.name)
         })
     }
 
@@ -308,13 +702,24 @@ impl Goldfish {
     /// effects only act on the opponent (Boss's Orders, Special Red Card,
     /// Battle Cage) don't, and healing does nothing with no damage in play.
     fn does_something(obs: &Observation, c: Inst) -> bool {
-        use tcg_effects::Step;
         let Some(def) = &obs.info(c).def else {
             return true;
         };
         let Some(play) = &def.play else { return true };
         if !play.modes.is_empty() {
             return true;
+        }
+        // Energy Switch: only when moving 1 Basic Energy from the Bench lets
+        // the Active Pokémon attack this turn.
+        if play
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::MoveEnergy { to_this: false, .. }))
+        {
+            return Self::energy_switch_enables_attack(obs);
+        }
+        if Self::draws(&play.steps) && Self::low_deck(obs) {
+            return false;
         }
         if Self::has_opponent(obs) {
             // Gust only to Knock Out a Benched Pokémon this turn.
@@ -334,7 +739,19 @@ impl Goldfish {
                 return true;
             }
         }
-        let continuous_matters = def.continuous.iter().any(|k| !k.opponent_only());
+        // Effects on the opponent (Battle Cage's shield against Phantom
+        // Dive) matter when there is one.
+        let continuous_matters = def
+            .continuous
+            .iter()
+            .any(|k| Self::has_opponent(obs) || !k.opponent_only());
+        // Never replace your own Stadium.
+        if obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
+            && obs.stadium().is_some()
+            && obs.stadium_owner() == Some(obs.me)
+        {
+            return false;
+        }
         // A Stadium also matters if one of your attacks needs a Stadium in play.
         let enables_attack = obs.info(c).kind == Kind::Trainer(TrainerKind::Stadium)
             && obs.stadium().is_none()
@@ -356,19 +773,117 @@ impl Goldfish {
         true
     }
 
+    /// Moving one Basic Energy from a Benched Pokémon to the Active lets an
+    /// attack be paid for that can't be now.
+    fn energy_switch_enables_attack(obs: &Observation) -> bool {
+        let Some(a) = obs.active(obs.me) else {
+            return false;
+        };
+        let info = obs.info(a.top());
+        let prov = obs.provided(a);
+        if info.attacks.iter().any(|x| can_pay(&x.cost, &prov)) {
+            return false;
+        }
+        obs.bench(obs.me)
+            .iter()
+            .flat_map(|s| s.energy.iter())
+            .any(|&e| {
+                obs.info(e).basic_energy() && {
+                    let mut with = prov.clone();
+                    with.push(obs.provides(e));
+                    info.attacks.iter().any(|x| can_pay(&x.cost, &with))
+                }
+            })
+    }
+
+    /// The Pokémon has an activated Ability that needs it in the Active Spot.
+    fn active_only_ability(obs: &Observation, s: &Slot) -> bool {
+        obs.info(s.top()).def.as_ref().is_some_and(|d| {
+            d.abilities.iter().any(|ab| {
+                ab.trigger == Trigger::Activated
+                    && ab
+                        .requires
+                        .iter()
+                        .any(|c| matches!(c, tcg_effects::Cond::ThisIsActive))
+            })
+        })
+    }
+
+    /// Steps that draw cards without first shuffling the hand back.
+    fn draws(steps: &[Step]) -> bool {
+        let mut all = Vec::new();
+        Step::walk(steps, &mut all);
+        all.iter().any(|s| {
+            matches!(
+                s,
+                Step::Draw {
+                    who: tcg_effects::Who::You,
+                    ..
+                } | Step::DrawUntil { .. }
+            )
+        }) && !all
+            .iter()
+            .any(|s| matches!(s, Step::ShuffleHandIntoDeck { .. }))
+    }
+
+    /// In a two-player game, few enough cards left that optional draws risk
+    /// decking out. Goldfish games are too short to deck out.
+    fn low_deck(obs: &Observation) -> bool {
+        Self::has_opponent(obs) && obs.deck_len(obs.me) <= 6
+    }
+
+    /// A Trainer that switches in one of the opponent's Benched Pokémon.
+    pub(crate) fn gusts(obs: &Observation, c: Inst) -> bool {
+        obs.info(c)
+            .def
+            .as_ref()
+            .and_then(|d| d.play.as_ref())
+            .is_some_and(|p| {
+                p.steps.iter().any(|s| {
+                    matches!(
+                        s,
+                        Step::Switch {
+                            who: tcg_effects::Who::Opponent,
+                            ..
+                        }
+                    )
+                })
+            })
+    }
+
     /// A two-player game: the opponent has a Pokémon in play.
-    fn has_opponent(obs: &Observation) -> bool {
+    pub(crate) fn has_opponent(obs: &Observation) -> bool {
         obs.active(1 - obs.me).is_some()
     }
 
     /// The opponent's Benched Pokémon worth bringing up: one your Active
     /// can Knock Out this turn, most Prize cards first.
+    /// Not worth it when the Defending Pokémon is a Knock Out for as many
+    /// Prize cards. Among equals, the one with the most Energy, then the
+    /// strongest attacker (a Dragapult ex over a Meowth ex).
+    /// A gust now would set up a Knock Out of a Benched Pokémon.
+    pub(crate) fn gust_ready(obs: &Observation) -> bool {
+        Self::has_opponent(obs) && Self::gust_target(obs).is_some()
+    }
+
     fn gust_target(obs: &Observation) -> Option<tcg_rules::SlotId> {
-        let dmg = Self::damage(obs, obs.active(obs.me)?, false);
+        let dmg = Self::damage_this_turn(obs, obs.active(obs.me)?);
+        let ko = |s: &Slot| obs.max_hp(s).saturating_sub(s.damage) <= dmg;
+        let active_prizes = obs
+            .active(1 - obs.me)
+            .filter(|s| ko(s))
+            .map_or(0, |s| obs.info(s.top()).prize_value);
         obs.bench(1 - obs.me)
             .iter()
-            .filter(|s| obs.max_hp(s).saturating_sub(s.damage) <= dmg)
-            .max_by_key(|s| (obs.info(s.top()).prize_value, s.damage))
+            .filter(|s| ko(s) && obs.info(s.top()).prize_value > active_prizes)
+            .max_by_key(|s| {
+                (
+                    obs.info(s.top()).prize_value,
+                    s.energy.len(),
+                    Self::top_attack(obs, s),
+                    s.damage,
+                )
+            })
             .map(|s| s.id)
     }
 
@@ -429,6 +944,9 @@ impl Goldfish {
 
 impl Player for Goldfish {
     fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize> {
+        if let Some(v) = Self::stack_choice(obs, d) {
+            return v;
+        }
         match d.prompt {
             Prompt::Main => {
                 let mut best = (i32::MIN, 0);
@@ -441,8 +959,9 @@ impl Player for Goldfish {
                         }
                     }
                 }
-                vec![best.1]
+                vec![Self::stack_first(obs, d, best.1)]
             }
+            Prompt::CopyAttack => vec![Self::copy_attack_choice(obs, d)],
             Prompt::SetupActive => {
                 // Start with the Basic we least want on the Bench: no line, no Ability, cheap retreat.
                 let mut idx: Vec<(i32, usize)> = d
@@ -497,9 +1016,54 @@ impl Player for Goldfish {
                 vec![best]
             }
             Prompt::NewActive | Prompt::SwitchTarget => {
-                Self::best_slot(obs, d, |s| Self::damage(obs, s, true) as i32)
+                // Most damage now; when nothing can attack, the one closest
+                // to its strongest attack.
+                Self::best_slot(obs, d, |s| {
+                    let prov = obs.provided(s);
+                    let short = obs
+                        .info(s.top())
+                        .attacks
+                        .iter()
+                        .map(|a| Self::energy_short(&a.cost, &prov))
+                        .min()
+                        .unwrap_or(9) as i32;
+                    Self::damage(obs, s, true) as i32 * 1000
+                        + (9 - short.min(9)) * 50
+                        + (Self::top_attack(obs, s) / 10) as i32
+                })
             }
-            Prompt::AttachTarget => Self::best_slot(obs, d, |s| Self::top_attack(obs, s) as i32),
+            Prompt::AttachTarget => {
+                // One Energy short of an attack first (the Active Pokémon,
+                // which can use it this turn, before the Bench), then the
+                // strongest attacker.
+                // Only for the strongest attackers on offer, so a Dreepy
+                // isn't fed for a 10-damage attack.
+                let active = obs.active(obs.me).map(|a| a.id);
+                let strongest = d
+                    .options
+                    .iter()
+                    .filter_map(|o| match o {
+                        Opt::Slot(id) => obs.slot(obs.me, *id).map(|s| Self::top_attack(obs, s)),
+                        _ => None,
+                    })
+                    .max()
+                    .unwrap_or(0);
+                Self::best_slot(obs, d, |s| {
+                    let prov = obs.provided(s);
+                    let one_short = Self::top_attack(obs, s) >= strongest
+                        && obs
+                            .info(s.top())
+                            .attacks
+                            .iter()
+                            .any(|a| Self::energy_short(&a.cost, &prov) == 1);
+                    let bonus = match (one_short, Some(s.id) == active) {
+                        (true, true) => 2000,
+                        (true, false) => 1000,
+                        _ => 0,
+                    };
+                    bonus + Self::top_attack(obs, s) as i32
+                })
+            }
             Prompt::HealTarget => Self::best_slot(obs, d, |s| s.damage as i32),
             Prompt::EvolveTarget | Prompt::Mode | Prompt::RetreatEnergy => {
                 (0..d.min.max(1)).collect()
@@ -527,6 +1091,61 @@ impl Player for Goldfish {
                 v.iter().take(d.min.max(1)).map(|x| x.2).collect()
             }
             Prompt::CounterSource => Self::best_slot(obs, d, |s| s.damage as i32),
+            Prompt::DiscardForDamage => {
+                // Enough Energy to Knock Out the Defending Pokémon, else all.
+                let per = d
+                    .source
+                    .and_then(|src| obs.catalog().get(src).def.clone())
+                    .and_then(|def| {
+                        def.attacks
+                            .iter()
+                            .flat_map(|a| a.steps.iter())
+                            .find_map(|s| match s {
+                                tcg_effects::Step::DiscardEnergyForDamage { per } => Some(*per),
+                                _ => None,
+                            })
+                    })
+                    .unwrap_or(70)
+                    .max(1);
+                let need = obs
+                    .active(1 - obs.me)
+                    .map_or(u16::MAX, |s| obs.max_hp(s).saturating_sub(s.damage));
+                let k = (need.div_ceil(per) as usize).clamp(1, d.max);
+                // Discard from the Bench first, keeping the attacker's Energy.
+                let active = obs
+                    .active(obs.me)
+                    .map(|s| s.energy.clone())
+                    .unwrap_or_default();
+                let mut idx: Vec<usize> = (0..d.options.len()).collect();
+                idx.sort_by_key(|&i| matches!(d.options[i], Opt::Card(c) if active.contains(&c)));
+                idx.truncate(k);
+                idx
+            }
+            Prompt::EnergySource => {
+                // From the Benched Pokémon whose attacks matter least; never
+                // from the Active Pokémon (it's the one Energy moves to).
+                let active = obs.active(obs.me).map(|a| a.id);
+                let worst = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs
+                            .slot(obs.me, *id)
+                            .map(|s| ((Some(s.id) == active, Self::top_attack(obs, s)), i)),
+                        _ => None,
+                    })
+                    .min()
+                    .map_or(0, |x| x.1);
+                vec![worst]
+            }
+            Prompt::MoveEnergyCards => (0..d.max).collect(),
+            Prompt::DiscardStadium => {
+                // Only the opponent's Stadium.
+                let yes = obs.stadium_owner().is_some_and(|o| o != obs.me);
+                vec![usize::from(!yes)]
+            }
+            Prompt::ShuffleEnergy => vec![0],
             Prompt::CounterCount => vec![d.options.len() - 1],
             Prompt::EnergyHolder => {
                 // The opponent's Pokémon with the most Energy.
@@ -667,6 +1286,8 @@ fn describe(g: &Game, o: &Opt) -> String {
             Action::AttachTool(c, s) => format!("attach {} to {}", card(c), slot(s)),
             Action::AttachEnergy(c, s) => format!("attach {} to {}", card(c), slot(s)),
             Action::UseAbility(s, n) => format!("use ability {n} of {}", slot(s)),
+            Action::UseHandAbility(c, n) => format!("use ability {n} of {} in hand", card(c)),
+            Action::UseStadium => "use the Stadium".into(),
             Action::Retreat(s) => format!("retreat into {}", slot(s)),
             Action::Attack(n) => {
                 let a = g.players[0].active.as_ref().map(|s| s.top());

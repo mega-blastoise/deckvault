@@ -1,0 +1,9 @@
+name = "Slowking"
+text = '''
+Attack Seek Inspiration [Psychic,Colorless] : Discard the top card of your deck, and if that card is a Pokémon that doesn't have a Rule Box, choose 1 of its attacks and use it as this attack. (Pokémon ex, Pokémon V, etc. have Rule Boxes.)
+Attack Super Psy Bolt [Psychic,Psychic,Colorless] 120:'''
+status = "provisional"
+
+[[attacks]]
+name = "Seek Inspiration"
+steps = ["seek_inspiration"]

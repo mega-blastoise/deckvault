@@ -34,8 +34,9 @@ fn coverage_levels() {
     );
     assert_eq!(
         level("sv6-25"),
-        Coverage::Partial,
-        "Teal Mask Ogerpon ex: Myriad Leaf Shower is todo"
+        Coverage::Provisional,
+        "Teal Mask Ogerpon ex: Myriad Leaf Shower implemented in Phase 2"
     );
-    assert_eq!(level("sv6-149"), Coverage::Missing, "Festival Grounds");
+    assert_eq!(level("sv6-149"), Coverage::Provisional, "Festival Grounds");
+    assert_eq!(level("me1-54"), Coverage::Missing, "Abra: no definition");
 }

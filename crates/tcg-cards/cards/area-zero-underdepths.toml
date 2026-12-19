@@ -1,0 +1,8 @@
+name = "Area Zero Underdepths"
+text = '''
+Each player who has any Tera Pokémon in play can have up to 8 Pokémon on their Bench. If a player no longer has any Tera Pokémon in play, that player discards Pokémon from their Bench until they have 5. When this card leaves play, both players discard Pokémon from their Bench until they have 5, and the player who played this card discards first.'''
+status = "provisional"
+notes = ["When the Bench must shrink, the Pokémon with the fewest attached cards are discarded; the rules let the player choose."]
+continuous = [{ bench_size_with_tera = { n = 8 } }]
+
+[play]

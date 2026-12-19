@@ -53,6 +53,11 @@ pub struct Plan {
     /// it; otherwise draw. Ties follow this list's order.
     #[serde(default)]
     pub supporters: Vec<String>,
+    /// Pokémon kept in hand and Benched only when you have no Supporter in
+    /// hand and haven't played one this turn: their on-Bench Ability finds
+    /// one (Meowth ex's Last-Ditch Catch).
+    #[serde(default)]
+    pub hold: Vec<String>,
     /// Cards never to play or search for.
     #[serde(default)]
     pub never: Vec<String>,
@@ -125,6 +130,7 @@ impl Plan {
         }
         used.extend(self.supporters.iter().map(String::as_str));
         used.extend(self.never.iter().map(String::as_str));
+        used.extend(self.hold.iter().map(String::as_str));
         let missing: Vec<&str> = used.into_iter().filter(|n| !names.contains(n)).collect();
         if missing.is_empty() {
             Ok(())
@@ -296,6 +302,26 @@ impl Scripted {
         covered
     }
 
+    /// The first `energy_to` Pokémon in play needs 1 or 2 more Energy for
+    /// its strongest attack.
+    fn attack_one_or_two_short(&self, obs: &Observation) -> bool {
+        let Some(main) = self.plan.energy_to.first() else {
+            return false;
+        };
+        let slots = obs.active(obs.me).into_iter().chain(obs.bench(obs.me));
+        slots.filter(|s| &obs.info(s.top()).name == main).any(|s| {
+            let cost = obs
+                .info(s.top())
+                .attacks
+                .iter()
+                .map(|a| a.cost.len())
+                .max()
+                .unwrap_or(0);
+            let short = cost.saturating_sub(s.energy.len());
+            (1..=2).contains(&short)
+        })
+    }
+
     fn usable_energy_in_hand(&self, obs: &Observation) -> usize {
         obs.hand()
             .iter()
@@ -310,6 +336,16 @@ impl Scripted {
         let Some(play) = obs.info(c).def.as_ref().and_then(|d| d.play.as_ref()) else {
             return 40 - r;
         };
+        // A Supporter that attaches Energy (Crispin) comes first when it
+        // gives the plan's main attacker in play the Energy for its attack
+        // this turn, counting the turn's own attachment.
+        let attaches = play
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::AttachSelection { .. } | Step::Attach { .. }));
+        if attaches && self.attack_one_or_two_short(obs) {
+            return 52 - r;
+        }
         let draws = play
             .steps
             .iter()
@@ -337,6 +373,35 @@ impl Scripted {
     /// How much the plan wants a card in hand (searches, discards).
     fn want(&self, obs: &Observation, c: Inst) -> i32 {
         self.want_after(obs, c, &[])
+    }
+
+    /// A reserved Energy in hand is still needed: the copies in hand don't
+    /// exceed the Pokémon it's kept for, in play without one or in hand.
+    fn reserve_needed(&self, obs: &Observation, r: &Reserve) -> bool {
+        let me = obs.me;
+        let in_play = obs
+            .active(me)
+            .into_iter()
+            .chain(obs.bench(me))
+            .filter(|s| {
+                r.only_on.iter().any(|n| n == &obs.info(s.top()).name)
+                    && !s.energy.iter().any(|&x| obs.info(x).name == r.card)
+            })
+            .count();
+        let in_hand = obs
+            .hand()
+            .iter()
+            .filter(|&&h| {
+                let n = &obs.info(h).name;
+                r.only_on.iter().any(|o| o == n) && !self.never(n)
+            })
+            .count();
+        let copies = obs
+            .hand()
+            .iter()
+            .filter(|&&h| obs.info(h).name == r.card)
+            .count();
+        copies <= in_play + in_hand
     }
 
     /// [`Self::want`], counting `picked` as already in hand.
@@ -367,19 +432,37 @@ impl Scripted {
                 }
                 Some(r) => {
                     let from = info.evolves_from.as_deref().unwrap_or("");
-                    let ready = Self::in_play(obs, from) > 0 || in_hand(from) > 0;
+                    let in_play = Self::in_play(obs, from) > 0;
+                    let ready = in_play || in_hand(from) > 0;
                     let held = in_hand(&info.name) as i32;
+                    // The main attacker, evolvable now: ahead of filling the
+                    // Bench (turn 3 Ultra Ball takes Mega Lopunny ex, not
+                    // Genesect).
+                    if r == 0 && in_play && held == 0 && obs.turns_taken() >= 2 {
+                        return 105;
+                    }
                     (if ready { 80 } else { 30 }) - 5 * r - 40 * held
                 }
                 None => -20,
             },
+            // A gust that sets up a Knock Out this turn, listed or not.
+            Kind::Trainer(TrainerKind::Supporter)
+                if !obs.supporter_played()
+                    && Goldfish::gusts(obs, c)
+                    && Goldfish::gust_ready(obs) =>
+            {
+                70
+            }
             Kind::Trainer(TrainerKind::Supporter) => {
                 match rank(&self.plan.supporters, &info.name) {
                     Some(r) => {
-                        let have = obs
-                            .hand()
-                            .iter()
-                            .any(|&h| obs.info(h).kind == Kind::Trainer(TrainerKind::Supporter));
+                        // Excess only behind a better (or equal, earlier)
+                        // plan Supporter in hand: discarding keeps the best.
+                        let have = obs.hand().iter().chain(picked).any(|&h| {
+                            h != c
+                                && rank(&self.plan.supporters, &obs.info(h).name)
+                                    .is_some_and(|q| q < r || (q == r && h < c))
+                        });
                         if have {
                             5
                         } else {
@@ -402,6 +485,16 @@ impl Scripted {
                 let name = &obs.info(c).name;
                 if self.never(name) {
                     None
+                } else if self.plan.hold.iter().any(|n| n == name) {
+                    let supporter_in_hand = obs
+                        .hand()
+                        .iter()
+                        .any(|&h| obs.info(h).kind == Kind::Trainer(TrainerKind::Supporter));
+                    if obs.supporter_played() || supporter_in_hand {
+                        None
+                    } else {
+                        Some(55)
+                    }
                 } else {
                     self.bench_need(obs, name, 0).map(|r| 60 - r)
                 }
@@ -418,7 +511,35 @@ impl Scripted {
                 let s = obs.slot(me, slot)?;
                 let card = &obs.info(e).name;
                 let top = &obs.info(s.top()).name;
-                if let Some(r) = self.plan.reserve.iter().find(|r| &r.card == card) {
+                if let Some(r) = self
+                    .plan
+                    .reserve
+                    .iter()
+                    .find(|r| &r.card == card && self.reserve_needed(obs, r))
+                {
+                    if r.only_on.iter().any(|n| n == top)
+                        && !s.energy.iter().any(|&x| &obs.info(x).name == card)
+                    {
+                        // The Pokémon it's kept for.
+                        return Some(Some(50));
+                    }
+                    // A reserved Energy still goes on the plan's main
+                    // attacker, Active, when it's the only usable Energy and
+                    // lets it attack this turn (after Crushing Hammer, say).
+                    // Two-player games only: setup follows the plan.
+                    let rescue = Goldfish::has_opponent(obs)
+                        && self.plan.energy_to.first().is_some_and(|m| m == top)
+                        && obs.active(me).is_some_and(|a| a.id == s.id)
+                        && self.usable_energy_in_hand(obs) == 0
+                        && Goldfish::gains_attack(obs, s, e)
+                        && !obs
+                            .info(s.top())
+                            .attacks
+                            .iter()
+                            .any(|x| tcg_rules::can_pay(&x.cost, &obs.provided(s)));
+                    if rescue {
+                        return Some(Some(65));
+                    }
                     if !r.only_on.iter().any(|n| n == top) {
                         return Some(None);
                     }
@@ -473,6 +594,11 @@ impl Scripted {
                     if !Goldfish::does_something(obs, c) {
                         return Some(None);
                     }
+                    // A gust that sets up a Knock Out, listed or not
+                    // (does_something checked the target), before Items.
+                    if Goldfish::gusts(obs, c) {
+                        return Some(Some(80));
+                    }
                     // Below Items and Pokémon, so the hand is used before a
                     // Supporter that shuffles it away.
                     rank(&self.plan.supporters, &info.name).map(|r| self.supporter_score(obs, c, r))
@@ -495,6 +621,9 @@ impl Scripted {
 
 impl Player for Scripted {
     fn decide(&mut self, obs: &Observation, d: &Decision) -> Vec<usize> {
+        if let Some(v) = Goldfish::stack_choice(obs, d) {
+            return v;
+        }
         let want = |c: Inst| self.want(obs, c);
         match d.prompt {
             Prompt::Main => {
@@ -511,8 +640,9 @@ impl Player for Scripted {
                         }
                     }
                 }
-                vec![best.1]
+                vec![Goldfish::stack_first(obs, d, best.1)]
             }
+            Prompt::CopyAttack => vec![Goldfish::copy_attack_choice(obs, d)],
             Prompt::SetupActive => {
                 let pick = self.plan.start.iter().find_map(|n| {
                     d.options
@@ -601,6 +731,29 @@ impl Player for Scripted {
                 Goldfish::top_k_by(obs, d, positive.clamp(d.min, d.max), true, &want)
             }
             Prompt::Discard => Goldfish::top_k_by(obs, d, d.min, false, &want),
+            // Energy goes to the plan's attackers first, in order.
+            Prompt::AttachTarget
+                if d.options.iter().any(|o| {
+                    matches!(o, Opt::Slot(id) if obs.slot(obs.me, *id).is_some_and(|s| self.energy_rank(obs, s).is_some()))
+                }) =>
+            {
+                let active = obs.active(obs.me).map(|a| a.id);
+                let best = d
+                    .options
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, o)| match o {
+                        Opt::Slot(id) => obs.slot(obs.me, *id).and_then(|s| {
+                            self.energy_rank(obs, s)
+                                .map(|r| (-r, Some(s.id) == active, std::cmp::Reverse(i)))
+                        }),
+                        _ => None,
+                    })
+                    .max()
+                    .map(|(_, _, std::cmp::Reverse(i))| i)
+                    .unwrap_or(0);
+                vec![best]
+            }
             Prompt::MoveSelection => Goldfish::top_k_by(obs, d, d.min, true, &want),
             _ => Goldfish.decide(obs, d),
         }

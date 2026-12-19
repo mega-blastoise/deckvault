@@ -57,7 +57,12 @@ pub struct CardDef {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Continuous {
     /// "+100 HP".
-    Hp { amount: i16 },
+    Hp {
+        amount: i16,
+        /// Only if the Pokémon is this type (Growing Grass Energy).
+        #[serde(default)]
+        pokemon_type: Option<EnergyType>,
+    },
     /// Retreat Cost change in Energy ("ColorlessColorless less" is -2).
     RetreatCost { amount: i8 },
     /// "This Pokémon can use the attacks of any of your Benched Pokémon."
@@ -91,6 +96,67 @@ pub enum Continuous {
     /// Psyduck's Damp: Pokémon in play lose Abilities that Knock Out the
     /// Pokémon using them.
     Damp,
+    /// Area Zero Underdepths: a player with a Tera Pokémon in play can have
+    /// up to `n` Benched Pokémon.
+    BenchSizeWithTera { n: u8 },
+    /// Cornerstone Stance: prevent all damage done to this Pokémon by
+    /// attacks from the opponent's Pokémon that have an Ability.
+    PreventDamageFromAbilityPokemon,
+    /// Attacks used by the holder do `amount` more damage to the opponent's
+    /// Active Pokémon, before Weakness and Resistance. `holder` and
+    /// `attacker_type` restrict the attacker (Light Ball: Pikachu ex;
+    /// Voltaic Energy: Lightning Pokémon); `defender_ex` and
+    /// `defender_has_ability` restrict the Defending Pokémon.
+    AttackBonus {
+        amount: u16,
+        #[serde(default)]
+        holder: Option<String>,
+        #[serde(default)]
+        attacker_type: Option<EnergyType>,
+        #[serde(default)]
+        defender_ex: bool,
+        #[serde(default)]
+        defender_has_ability: bool,
+        /// Only for an attacker without a Rule Box (Brave Bangle).
+        #[serde(default)]
+        no_rule_box: bool,
+    },
+    /// Resolute Heart: with full HP, damage from an attack that would Knock
+    /// this Pokémon Out leaves it at 10 HP instead.
+    SurviveAtFullHp,
+    /// Durable Body: damage from an attack that would Knock this Pokémon
+    /// Out flips a coin; on heads it survives with 10 HP.
+    SurviveOnHeads,
+    /// Powerglass: at the end of your turn, if the holder is Active, you may
+    /// attach a Basic Energy card from your discard pile to it.
+    EndOfTurnAttachFromDiscard,
+    /// Boomerang Energy: discarded by an effect of an attack of the Pokémon
+    /// it's attached to, it is attached again after attacking.
+    ReturnAfterAttack,
+    /// Skyliner: your Basic Pokémon in play have no Retreat Cost.
+    NoRetreatForYourBasics,
+    /// Wild Growth: each Basic `energy_type` Energy attached to your
+    /// Pokémon provides 2 of that type. Doesn't stack.
+    BasicEnergyProvidesTwo { energy_type: EnergyType },
+    /// Forest of Vitality (on a Stadium): each player's `pokemon_type`
+    /// Pokémon can evolve into `pokemon_type` Pokémon the turn they're
+    /// played, except during that player's first turn.
+    EvolveSameTurn { pokemon_type: EnergyType },
+    /// Festival Lead: with Festival Grounds in play, this Pokémon may attack
+    /// twice a turn.
+    FestivalLead,
+    /// Festival Grounds: Pokémon with Energy attached recover from and
+    /// can't be affected by Special Conditions.
+    NoConditionsWithEnergy,
+    /// Spherical Shield: prevent all damage from and effects of the
+    /// opponent's attacks done to your Benched Pokémon.
+    ProtectBenched,
+    /// Legendary Pyroduct (on a Stadium): Evolution Pokémon in play (both
+    /// players') have no Abilities.
+    NoAbilitiesForEvolution,
+    /// Initialization: while this Pokémon is Active, Pokémon with a Rule Box
+    /// in play (both players') have no Abilities, except Future Pokémon.
+    NoRuleBoxAbilitiesWhileActive,
     /// Not yet implemented.
     Todo {
         note: String,
@@ -198,6 +264,9 @@ pub enum Trigger {
     OnPlayToBench,
     /// Offered once when the card is played from hand to evolve a Pokémon.
     OnEvolveFromHand,
+    /// Used from the main phase while the card is in your hand (Excited
+    /// Dive).
+    FromHand,
     /// Always on. Answered through continuous-effect queries; not yet in the spike.
     Passive,
 }
@@ -407,6 +476,55 @@ pub enum Step {
     },
     /// The Pokémon using this is Knocked Out.
     KnockOutThis,
+    /// This attack's damage isn't affected by Weakness or Resistance, or by
+    /// any effects on the opponent's Active Pokémon (Demolish).
+    IgnoreDefenderEffects,
+    /// Flip a coin until you get tails; `per` more damage for each heads.
+    FlipUntilTails {
+        per: u16,
+    },
+    /// Discard `n` Energy attached to this Pokémon (all of them if fewer),
+    /// or put them into your hand with `to_hand`.
+    DiscardThisEnergy {
+        n: u8,
+        #[serde(default)]
+        to_hand: bool,
+    },
+    /// Switch this Benched Pokémon with your Active Pokémon.
+    SwitchThisToActive,
+    /// Discard any amount of Basic Energy from your Pokémon; the attack
+    /// does `per` damage for each card discarded (Bellowing Thunder).
+    DiscardEnergyForDamage {
+        per: u16,
+    },
+    /// You may shuffle `n` Energy attached to this Pokémon into your deck;
+    /// `previous_step_moved_any` is true if you did.
+    ShuffleThisEnergyIntoDeck {
+        n: u8,
+    },
+    /// Move Energy between your Pokémon. Energy Switch: 1 Basic Energy from
+    /// one Pokémon to another. Rapid Vernier (`to_this`, `any_amount`): any
+    /// amount from your other Pokémon to this one.
+    MoveEnergy {
+        #[serde(default)]
+        basic: bool,
+        #[serde(default)]
+        to_this: bool,
+        /// From this Pokémon to 1 of your Benched Pokémon (Volt Cyclone).
+        #[serde(default)]
+        from_this: bool,
+        #[serde(default)]
+        any_amount: bool,
+    },
+    /// Heal all damage from 1 of your Pokémon with `max_remaining` HP or
+    /// less remaining.
+    HealAllLowHp {
+        max_remaining: u16,
+    },
+    /// Discard your hand.
+    DiscardHand,
+    /// You may discard a Stadium in play.
+    DiscardStadium,
     /// Put the Pokémon using this and all attached cards into your hand.
     PutThisIntoHand,
     /// `who`'s Active Pokémon is now affected by a Special Condition.
@@ -423,6 +541,9 @@ pub enum Step {
         /// "You may switch": the player can decline.
         #[serde(default)]
         may: bool,
+        /// "Your opponent chooses the new Active Pokémon" (Push Down).
+        #[serde(default)]
+        they_choose: bool,
     },
     /// Evolve a Pokémon in play from a card in hand (Rare Candy).
     EvolveFromHand {
@@ -453,7 +574,27 @@ pub enum Step {
         #[serde(default)]
         filter: Filter,
         amount: Max,
+        /// Heal the previous step's target ("heal 30 damage from that
+        /// Pokémon") instead of choosing.
+        #[serde(default)]
+        that_pokemon: bool,
     },
+    /// Put the card whose hand Ability is being used onto your Bench.
+    BenchThisFromHand,
+    /// "Heal `amount` damage from each of your Pokémon."
+    HealEach {
+        amount: u16,
+    },
+    /// Blowtorch: discard a Pokémon Tool or Special Energy from 1 of your
+    /// opponent's Pokémon, or a Stadium in play.
+    DiscardOpponentToolEnergyOrStadium,
+    /// "This Pokémon also does `amount` damage to itself."
+    DamageThis {
+        amount: u16,
+    },
+    /// Briar: this turn, when your Tera Pokémon's attack Knocks Out your
+    /// opponent's Active Pokémon, take 1 more Prize card.
+    ExtraPrizeForTeraKo,
     /// Put all Energy attached to the previous step's target into `to`.
     ReturnAttachedEnergy {
         to: Dest,
@@ -476,6 +617,10 @@ pub enum Step {
     Escape {
         id: String,
     },
+    /// Seek Inspiration: discard the top card of your deck; if it's a
+    /// Pokémon without a Rule Box, use 1 of its attacks as this attack. Must
+    /// be the attack's only step; the engine resolves it when the attack starts.
+    SeekInspiration,
     /// Text not yet implemented. Running it stops the game as unsupported,
     /// and the card counts as partial in coverage, never as blank.
     Todo {
@@ -501,6 +646,13 @@ pub enum Count {
         #[serde(default)]
         filter: Filter,
     },
+    /// Energy attached to both Active Pokémon.
+    EnergyOnActives,
+    /// Energy attached to your opponent's Active Pokémon.
+    EnergyOnOpponentActive,
+    /// `energy_type` Energy provided by all of your Pokémon's attached
+    /// Energy (Syrup Storm; Wild Growth counts double).
+    EnergyInPlay { energy_type: EnergyType },
 }
 
 impl Step {
@@ -681,6 +833,21 @@ pub enum NextTurnEffect {
     /// "takes `amount` more damage from attacks (after applying Weakness
     /// and Resistance)"
     TakesMore { amount: u16 },
+    /// "this Pokémon can't attack"
+    ThisCantAttack,
+    /// "attacks used by the Defending Pokémon do `amount` less damage
+    /// (before applying Weakness and Resistance)"
+    DealsLess { amount: u16 },
+    /// This turn, your attacks do `amount` more to the opponent's Active
+    /// Pokémon (only ex if `defender_ex`; only from attackers without a Rule
+    /// Box if `no_rule_box`). Gladion's Final Battle, Kieran.
+    AttacksDoMore {
+        amount: u16,
+        #[serde(default)]
+        defender_ex: bool,
+        #[serde(default)]
+        no_rule_box: bool,
+    },
 }
 
 /// Which Pokémon a `next_turn` effect is on.
@@ -701,6 +868,7 @@ pub enum During {
     #[default]
     OpponentsNextTurn,
     YourNextTurn,
+    ThisTurn,
 }
 
 /// Where `place_counters` puts damage counters.
@@ -743,6 +911,8 @@ pub enum Dest {
     Bench,
     Discard,
     DeckBottom,
+    /// On top of the deck, in the order chosen.
+    DeckTop,
     /// Held for a following `move_selection` or `attach` step.
     Selection,
 }
@@ -758,6 +928,11 @@ pub enum Target {
     YourActive,
     /// One of your Stage 2 Pokémon.
     YourStage2,
+    /// One of your Benched Ethan's Pokémon.
+    YourBenchedEthans,
+    /// One of your Benched Colorless Pokémon.
+    YourBenchedColorless,
+    YourBenchedPsychic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -791,6 +966,18 @@ pub struct Pick {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Cond {
+    /// The card being played is the last card in your hand.
+    LastCardInHand,
+    /// You have a Pokémon in play matching `filter`.
+    InPlay {
+        filter: Filter,
+    },
+    /// Your opponent has a Pokémon Tool or Special Energy attached, or a
+    /// Stadium is in play (Blowtorch).
+    ToolSpecialEnergyOrStadium,
+    /// One of your Pokémon in play is the same type as one of your
+    /// opponent's (Love Resonance).
+    SharesTypeWithOpponent,
     PrizesRemaining {
         #[serde(default)]
         who: Who,
@@ -832,6 +1019,13 @@ pub enum Cond {
     KnockedOutLastTurn,
     /// You have more Prize cards remaining than your opponent.
     MorePrizesThanOpponent,
+    /// One of your Pokémon has `max_remaining` HP or less remaining.
+    HasPokemonWithRemainingHp {
+        max_remaining: u16,
+    },
+    /// One of your Pokémon has Basic Energy attached and you have another
+    /// Pokémon to move it to.
+    CanMoveBasicEnergy,
     Not(Box<Cond>),
 }
 
@@ -864,6 +1058,9 @@ pub struct Filter {
     /// Mega Evolution Pokémon.
     #[serde(default)]
     pub mega: Option<bool>,
+    /// Tera Pokémon.
+    #[serde(default)]
+    pub tera: Option<bool>,
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]

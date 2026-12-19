@@ -1,0 +1,10 @@
+name = "Goldeen"
+text = '''
+Ability Festival Lead: If Festival Grounds is in play, this Pokémon may use an attack it has twice. If the first attack Knocks Out your opponent's Active Pokémon, you may attack again after your opponent chooses a new Active Pokémon.
+Attack Whirlpool [Colorless,Colorless] 10: Flip a coin. If heads, discard an Energy from your opponent's Active Pokémon.'''
+status = "provisional"
+continuous = ["festival_lead"]
+
+[[attacks]]
+name = "Whirlpool"
+steps = [{ flip = { heads = [{ discard_opponent_energy = { n = 1 } }] } }]

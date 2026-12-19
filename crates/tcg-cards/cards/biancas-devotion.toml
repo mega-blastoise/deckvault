@@ -1,0 +1,8 @@
+name = "Bianca's Devotion"
+text = '''
+Heal all damage from 1 of your Pokémon that has 30 HP or less remaining.'''
+status = "provisional"
+
+[play]
+requires = [{ has_pokemon_with_remaining_hp = { max_remaining = 30 } }]
+steps = [{ heal_all_low_hp = { max_remaining = 30 } }]
