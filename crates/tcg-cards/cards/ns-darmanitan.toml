@@ -1,0 +1,16 @@
+name = "N's Darmanitan"
+text = '''
+Attack Back Draft [Colorless,Colorless] 30×: This attack does 30 damage for each Basic Energy card in your opponent's discard pile.
+Attack Flamebody Cannon [Fire,Fire,Colorless] 90: Discard all Energy from this Pokémon, and this attack also does 90 damage to 1 of your opponent's Benched Pokémon. (Don't apply Weakness and Resistance for Benched Pokémon.)'''
+status = "provisional"
+
+[[attacks]]
+name = "Back Draft"
+steps = [{ damage_per = { amount = 30, count = { basic_energy_in_discard = { who = "opponent" } } } }]
+
+[[attacks]]
+name = "Flamebody Cannon"
+steps = [
+  { discard_this_energy = { n = 255 } },
+  { damage_opponent_pokemon = { amount = 90, benched = true } },
+]

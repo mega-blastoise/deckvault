@@ -1,0 +1,14 @@
+name = "Tatsugiri"
+text = '''
+Ability Attract Customers: Once during your turn, if this Pokémon is in the Active Spot, you may look at the top 6 cards of your deck, reveal a Supporter card you find there, and put it into your hand. Shuffle the other cards back into your deck.
+Attack Surf [Fire,Water] 50:'''
+status = "provisional"
+
+[[abilities]]
+name = "Attract Customers"
+trigger = "activated"
+once_per_turn = true
+requires = ["this_is_active", "deck_not_empty"]
+steps = [
+  { look_top = { n = 6, pick = { filter = { trainer = "supporter" }, max = 1, up_to = true, to = "hand", reveal = true }, rest = "shuffle_into_deck" } },
+]

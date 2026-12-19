@@ -1,0 +1,7 @@
+name = "Gravity Mountain"
+text = '''
+Each Stage 2 Pokémon in play (both yours and your opponent's) gets -30 HP.'''
+status = "provisional"
+continuous = [{ hp_for_stage = { amount = -30, stage = "stage2" } }]
+
+[play]

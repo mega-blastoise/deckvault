@@ -88,6 +88,10 @@ pub enum Prompt {
     Mode,
     /// Which attack of a discarded Pokémon to use (Seek Inspiration).
     CopyAttack,
+    /// Transformation Tome: which Basic Pokémon in the discard pile comes in.
+    TomeIn,
+    /// Transformation Tome: which Basic Pokémon in play it replaces.
+    TomeOut,
     UseTriggered,
     RetreatEnergy,
 }
@@ -980,11 +984,27 @@ impl Game {
                 let prov = self.provided(a);
                 let locked = self.lingers(NextTurnEffect::ThisCantAttack, Some(a.id));
                 for (n, atk) in self.info(a.top()).attacks.iter().enumerate() {
-                    if !locked && can_pay(&atk.cost, &prov) {
+                    if locked || !can_pay(&atk.cost, &prov) {
+                        continue;
+                    }
+                    if let Some(filter) = self.copies_benched(a.top(), n) {
+                        // Night Joker: each Benched attack it can use is an action.
+                        for b in &pl.bench {
+                            if !self.cat.matches(self.idx(b.top()), filter) {
+                                continue;
+                            }
+                            for m in 0..self.info(b.top()).attacks.len() {
+                                if self.copies_benched(b.top(), m).is_none() {
+                                    out.push(Action::CopiedAttack(b.id, m as u8));
+                                }
+                            }
+                        }
+                    } else {
                         out.push(Action::Attack(n as u8));
                     }
                 }
-                if self.has_continuous(a, |c| matches!(c, Continuous::UseBenchedAttacks)) {
+                if !locked && self.has_continuous(a, |c| matches!(c, Continuous::UseBenchedAttacks))
+                {
                     for b in &pl.bench {
                         for (n, atk) in self.info(b.top()).attacks.iter().enumerate() {
                             if can_pay(&atk.cost, &prov) {
@@ -1162,6 +1182,22 @@ impl Game {
         self.continuous(s).any(f)
     }
 
+    /// Attack `n` of `card` is Night Joker; returns which Benched Pokémon it
+    /// can borrow from.
+    pub fn copies_benched(&self, card: Inst, n: usize) -> Option<&Filter> {
+        let info = self.info(card);
+        let a = info.attacks.get(n)?;
+        info.def
+            .as_ref()?
+            .attacks
+            .iter()
+            .find(|x| x.name == a.name)
+            .and_then(|x| match x.steps.first() {
+                Some(Step::CopyBenchedAttack { filter }) => Some(filter),
+                _ => None,
+            })
+    }
+
     /// Retreat Cost after effects, in Energy.
     pub fn retreat_cost(&self, s: &Slot) -> usize {
         let delta: i32 = self
@@ -1178,26 +1214,49 @@ impl Game {
                         self.has_continuous(x, |k| matches!(k, Continuous::NoRetreatForYourBasics))
                     })
             });
-        if skyliner {
+        let ci = self.idx(s.top());
+        let castle = self.stadium_continuous().any(
+            |c| matches!(c, Continuous::NoRetreatFor { filter } if self.cat.matches(ci, filter)),
+        );
+        if skyliner || castle {
             return 0;
         }
         (self.info(s.top()).retreat as i32 + delta).max(0) as usize
     }
 
+    /// The Stadium in play's always-on effects.
+    fn stadium_continuous(&self) -> impl Iterator<Item = &Continuous> + '_ {
+        self.stadium
+            .and_then(|st| self.info(st).def.as_ref())
+            .into_iter()
+            .flat_map(|d| d.continuous.iter())
+    }
+
     /// HP after effects.
     pub fn max_hp(&self, s: &Slot) -> u16 {
-        let delta: i32 = self
-            .continuous(s)
+        let stage = self.info(s.top()).stage();
+        let stadium: i32 = self
+            .stadium_continuous()
             .map(|c| match c {
-                Continuous::Hp {
-                    amount,
-                    pokemon_type,
-                } if pokemon_type.is_none_or(|t| self.info(s.top()).ptype == Some(t)) => {
+                Continuous::HpForStage { amount, stage: st } if stage == Some(*st) => {
                     *amount as i32
                 }
                 _ => 0,
             })
             .sum();
+        let delta: i32 = stadium
+            + self
+                .continuous(s)
+                .map(|c| match c {
+                    Continuous::Hp {
+                        amount,
+                        pokemon_type,
+                    } if pokemon_type.is_none_or(|t| self.info(s.top()).ptype == Some(t)) => {
+                        *amount as i32
+                    }
+                    _ => 0,
+                })
+                .sum::<i32>();
         (self.info(s.top()).hp as i32 + delta).max(0) as u16
     }
 
@@ -2056,10 +2115,12 @@ impl Game {
                         defender_ex,
                         defender_has_ability,
                         no_rule_box,
+                        holder_poisoned,
                     } => {
                         let i = self.info(s.top());
                         let ok = holder.as_ref().is_none_or(|h| *h == i.name)
                             && (!no_rule_box || !i.rule_box)
+                            && (!holder_poisoned || s.cond.poisoned)
                             && attacker_type.is_none_or(|t| i.ptype == Some(t))
                             && (!defender_ex || dinfo.ex)
                             && (!defender_has_ability || !dinfo.abilities.is_empty());
@@ -2243,6 +2304,12 @@ impl Game {
                 .as_ref()
                 .is_some_and(|d| d.continuous.iter().any(f))
         };
+        let ci = self.idx(s.top());
+        if self.stadium_continuous().any(
+            |c| matches!(c, Continuous::NoAbilitiesFor { filter } if self.cat.matches(ci, filter)),
+        ) {
+            return true;
+        }
         let evolution = matches!(info.stage(), Some(Stage::Stage1 | Stage::Stage2));
         if evolution
             && self
@@ -2670,11 +2737,25 @@ impl Game {
     }
 
     fn count(&self, c: usize, n: &Count) -> usize {
-        self.count_for(self.ctxs[c].player, n)
+        self.count_for(self.ctxs[c].player, self.ctxs[c].this, n)
     }
 
-    fn count_for(&self, p: u8, n: &Count) -> usize {
+    fn count_for(&self, p: u8, this: Option<SlotId>, n: &Count) -> usize {
         match n {
+            Count::CountersOnThis => this
+                .and_then(|id| self.players[p as usize].slot(id))
+                .map_or(0, |s| usize::from(s.damage / 10)),
+            Count::PrizesTaken { who } => self
+                .who_of(p, *who)
+                .into_iter()
+                .map(|q| 6usize.saturating_sub(self.players[q as usize].prizes.len()))
+                .sum(),
+            Count::BasicEnergyInDiscard { who } => self
+                .who_of(p, *who)
+                .into_iter()
+                .flat_map(|q| self.players[q as usize].discard.iter())
+                .filter(|&&c| matches!(self.info(c).kind, Kind::Energy { basic: true }))
+                .count(),
             Count::Benched { who } => self
                 .who_of(p, *who)
                 .into_iter()
@@ -2742,6 +2823,22 @@ impl Game {
         let p = ctx.player as usize;
         match cond {
             Cond::LastCardInHand => self.players[p].hand.len() <= 1,
+            // Checked while the card is still in hand (2 copies) and while it
+            // is being played (1 in limbo, 1 in hand).
+            Cond::CopyInHand => ctx.source.is_some_and(|ci| {
+                let pl = &self.players[p];
+                pl.hand
+                    .iter()
+                    .chain(pl.limbo.iter())
+                    .filter(|&&c| self.idx(c) == ci)
+                    .count()
+                    >= 2
+            }),
+            Cond::BasicInDiscardAndPlay => {
+                let pl = &self.players[p];
+                pl.discard.iter().any(|&c| self.info(c).is_basic_pokemon())
+                    && pl.slots().any(|s| self.info(s.top()).is_basic_pokemon())
+            }
             Cond::InPlay { filter } => self.players[p]
                 .slots()
                 .any(|s| self.cat.matches(self.idx(s.top()), filter)),
@@ -2773,6 +2870,10 @@ impl Game {
                 ctx.this.is_some() && self.players[p].active.as_ref().map(|a| a.id) == ctx.this
             }
             Cond::PreviousStepMovedAny => ctx.last_moved > 0,
+            Cond::AttachedToActive => {
+                ctx.attach_target.is_some()
+                    && self.players[p].active.as_ref().map(|a| a.id) == ctx.attach_target
+            }
             Cond::AttachTargetIs { filter } => ctx
                 .attach_target
                 .and_then(|id| self.players[p].slot(id))
@@ -2878,6 +2979,17 @@ impl Game {
                 .bench
                 .iter()
                 .filter(|s| self.info(s.top()).ptype == Some(EnergyType::Colorless))
+                .map(|s| s.id)
+                .collect(),
+            Target::YourBenchedNs => pl
+                .bench
+                .iter()
+                .filter(|s| self.info(s.top()).name.starts_with("N's "))
+                .map(|s| s.id)
+                .collect(),
+            Target::YourDarkness => pl
+                .slots()
+                .filter(|s| self.info(s.top()).ptype == Some(EnergyType::Darkness))
                 .map(|s| s.id)
                 .collect(),
             Target::YourBenchedEthans => pl
@@ -3135,6 +3247,7 @@ impl Game {
                 who,
                 may,
                 they_choose,
+                filter,
             } => {
                 if *who == Who::Opponent {
                     // You choose 1 of the opponent's Benched Pokémon to switch
@@ -3168,6 +3281,7 @@ impl Game {
                 let slots: Vec<SlotId> = self.players[p as usize]
                     .bench
                     .iter()
+                    .filter(|s| self.cat.matches(self.idx(s.top()), filter))
                     .map(|s| s.id)
                     .collect();
                 match slots.len() {
@@ -3443,6 +3557,41 @@ impl Game {
             }
             // Resolved when the attack starts (see seek_inspiration).
             Step::SeekInspiration => Flow::Next,
+            // Resolved as a CopiedAttack action (see legal_actions).
+            Step::CopyBenchedAttack { .. } => Flow::Next,
+            Step::TomeSwap => {
+                // The second copy is played along with this one.
+                let src = ctx.source;
+                let pl = &self.players[p as usize];
+                if let Some(&other) = pl.hand.iter().find(|&&x| Some(self.idx(x)) == src) {
+                    self.take(p, &[other]);
+                    self.players[p as usize].discard.push(other);
+                }
+                let ins: Vec<Opt> = self.players[p as usize]
+                    .discard
+                    .iter()
+                    .filter(|&&x| self.info(x).is_basic_pokemon())
+                    .map(|&x| Opt::Card(x))
+                    .collect();
+                let outs = self.players[p as usize]
+                    .slots()
+                    .any(|s| self.info(s.top()).is_basic_pokemon());
+                if ins.is_empty() || !outs {
+                    return Flow::Next;
+                }
+                Flow::Ask(
+                    Decision {
+                        actor: p,
+                        prompt: Prompt::TomeIn,
+                        options: ins,
+                        min: 1,
+                        max: 1,
+                        constraint: Constraint::None,
+                        source: ctx.source,
+                    },
+                    StepState::default(),
+                )
+            }
             Step::KnockOutThis => {
                 if let Some(id) = ctx.this {
                     let hp = self.players[p as usize].slot(id).map(|s| self.max_hp(s));
@@ -4104,6 +4253,38 @@ impl Game {
                 self.evolve(p, card, slot);
                 Flow::Next
             }
+            Step::TomeSwap if st.stage == 0 => {
+                let Opt::Card(new) = chosen[0] else {
+                    unreachable!()
+                };
+                st.cards = vec![new];
+                st.stage = 1;
+                let outs: Vec<SlotId> = self.players[p as usize]
+                    .slots()
+                    .filter(|s| self.info(s.top()).is_basic_pokemon())
+                    .map(|s| s.id)
+                    .collect();
+                let Flow::Ask(mut d, st) = self.ask_slot(c, Prompt::SwitchTarget, &outs, st) else {
+                    unreachable!()
+                };
+                d.prompt = Prompt::TomeOut;
+                Flow::Ask(d, st)
+            }
+            Step::TomeSwap => {
+                let Opt::Slot(slot) = chosen[0] else {
+                    unreachable!()
+                };
+                let new = st.cards[0];
+                self.take(p, &[new]);
+                let pl = &mut self.players[p as usize];
+                let s = pl.slot_mut(slot).unwrap();
+                let old: Vec<Inst> = std::mem::replace(&mut s.stack, vec![new]);
+                // A Basic swapped in keeps its turns in play; it hasn't evolved.
+                s.evolved_turn = 0;
+                s.abilities_used = 0;
+                pl.discard.extend(old);
+                Flow::Next
+            }
             _ => Flow::Fail(format!("step {step:?} took no choice")),
         }
     }
@@ -4300,7 +4481,26 @@ impl<'a> Observation<'a> {
     /// can copy, optionally as if it had just moved to the Active Spot.
     pub fn best_damage(&self, s: &Slot, assume_moved_to_active: bool) -> u16 {
         let mut best = 0;
-        for (n, _) in self.g.info(s.top()).attacks.iter().enumerate() {
+        if self.g.lingers(NextTurnEffect::ThisCantAttack, Some(s.id)) {
+            return 0;
+        }
+        for (n, atk) in self.g.info(s.top()).attacks.iter().enumerate() {
+            if let Some(filter) = self.g.copies_benched(s.top(), n) {
+                if !can_pay(&atk.cost, &self.g.provided(s)) {
+                    continue;
+                }
+                for b in self.bench(self.me) {
+                    if b.id == s.id || !self.g.cat.matches(self.g.idx(b.top()), filter) {
+                        continue;
+                    }
+                    for m in 0..self.g.info(b.top()).attacks.len() {
+                        if self.g.copies_benched(b.top(), m).is_none() {
+                            best = best.max(self.attack_damage_free(s, b.top(), m).unwrap_or(0));
+                        }
+                    }
+                }
+                continue;
+            }
             best = best.max(
                 self.attack_damage(s, s.top(), n, assume_moved_to_active)
                     .unwrap_or(0),
@@ -4337,6 +4537,11 @@ impl<'a> Observation<'a> {
     /// another attack, such as by Seek Inspiration).
     pub fn attack_damage_free(&self, s: &Slot, card: Inst, n: usize) -> Option<u16> {
         self.attack_damage_inner(s, card, n, false, false)
+    }
+
+    /// Attack `n` of `card` is Night Joker (uses a Benched Pokémon's attack).
+    pub fn copies_benched(&self, card: Inst, n: usize) -> bool {
+        self.g.copies_benched(card, n).is_some()
     }
 
     /// The top card of your deck, if you put it there yourself.
@@ -4387,7 +4592,7 @@ impl<'a> Observation<'a> {
                     }
                 }
                 Step::DamagePer { amount, count, add } => {
-                    let k = self.g.count_for(self.me, count) as u16;
+                    let k = self.g.count_for(self.me, Some(s.id), count) as u16;
                     dmg = if *add { dmg + amount * k } else { amount * k };
                 }
                 // Expected heads before the first tails: 1.

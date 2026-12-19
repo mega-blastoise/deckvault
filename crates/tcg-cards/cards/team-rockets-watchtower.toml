@@ -1,0 +1,7 @@
+name = "Team Rocket's Watchtower"
+text = '''
+Colorless Pokémon in play (both yours and your opponent's) have no Abilities.'''
+status = "provisional"
+continuous = [{ no_abilities_for = { filter = { pokemon_type = "colorless" } } }]
+
+[play]
