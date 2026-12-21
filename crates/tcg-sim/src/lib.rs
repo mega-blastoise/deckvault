@@ -98,8 +98,37 @@ impl Goldfish {
                     .any(|d| d.evolves_from.as_deref() == Some(info.name.as_str()));
                 let have = in_play.iter().filter(|n| **n == info.name).count() as i32
                     + in_hand(&info.name);
-                let base = if starts_line {
+                // A Pokémon whose attacks Night Joker borrows (N's Zekrom).
+                let lender = !info.attacks.is_empty()
+                    && deck.iter().any(|d| {
+                        d.def.as_ref().is_some_and(|def| {
+                            def.attacks.iter().any(|a| {
+                                matches!(a.steps.first(), Some(Step::CopyBenchedAttack { filter })
+                                    if cat.matches(obs.idx(c), filter))
+                            })
+                        })
+                    })
+                    && info.attacks.iter().map(|a| a.base).max().unwrap_or(0) >= 60;
+                // With Transformation Tome, the Basic it brings back (N's
+                // Darumaka) is played from the discard pile: discard one.
+                let tome_fodder = starts_line
+                    && deck.iter().any(|d| {
+                        d.def
+                            .as_ref()
+                            .and_then(|x| x.play.as_ref())
+                            .is_some_and(|p| p.steps.iter().any(|st| matches!(st, Step::TomeSwap)))
+                    })
+                    && !obs
+                        .discard(obs.me)
+                        .iter()
+                        .any(|&x| obs.info(x).name == info.name)
+                    && !in_play.contains(&info.name.as_str());
+                let base = if tome_fodder {
+                    -10
+                } else if starts_line {
                     45
+                } else if lender {
+                    50
                 } else if !info.abilities.is_empty() {
                     30
                 } else {
@@ -139,6 +168,11 @@ impl Goldfish {
             {
                 70
             }
+            Kind::Trainer(TrainerKind::Supporter)
+                if Self::accelerates(obs, c) && Self::attacker_short(obs) =>
+            {
+                50
+            }
             Kind::Trainer(TrainerKind::Supporter) => {
                 if obs
                     .hand()
@@ -149,6 +183,11 @@ impl Goldfish {
                 } else {
                     40
                 }
+            }
+            Kind::Trainer(TrainerKind::Item)
+                if Self::accelerates(obs, c) && Self::attacker_short(obs) =>
+            {
+                38
             }
             Kind::Trainer(TrainerKind::Item) => 20,
             // Festival Grounds while a Festival Lead Pokémon is in play and
@@ -162,6 +201,18 @@ impl Goldfish {
                     && Self::festival_lead_in_play(obs) =>
             {
                 90
+            }
+            Kind::Trainer(TrainerKind::Stadium) if Self::stadium_value(obs, c) > 0 => {
+                25 + Self::stadium_value(obs, c) / 4 - 20 * (in_hand(&info.name) - 1).max(0)
+            }
+            Kind::Trainer(TrainerKind::Tool)
+                if info.def.as_ref().is_some_and(|d| {
+                    d.continuous
+                        .iter()
+                        .any(|k| matches!(k, Continuous::AttackBonus { .. }))
+                }) =>
+            {
+                25
             }
             Kind::Trainer(_) => 5,
             Kind::Energy { .. } => {
@@ -225,10 +276,24 @@ impl Goldfish {
     }
 
     fn top_attack(obs: &Observation, s: &Slot) -> u16 {
-        obs.info(s.top())
+        let top = s.top();
+        obs.info(top)
             .attacks
             .iter()
-            .map(|a| a.base)
+            .enumerate()
+            .map(|(n, a)| {
+                if obs.copies_benched(top, n) {
+                    // Night Joker: the best printed attack it could borrow.
+                    obs.bench(obs.me)
+                        .iter()
+                        .filter(|b| b.id != s.id && obs.info(b.top()).name.starts_with("N's "))
+                        .flat_map(|b| obs.info(b.top()).attacks.iter().map(|x| x.base))
+                        .max()
+                        .unwrap_or(0)
+                } else {
+                    a.base
+                }
+            })
             .max()
             .unwrap_or(0)
             + if obs.info(s.top()).stage() != Some(Stage::Basic) {
@@ -278,6 +343,63 @@ impl Goldfish {
                 if draws && Self::low_deck(obs) {
                     return None;
                 }
+                let ab = obs
+                    .info(s.top())
+                    .def
+                    .as_ref()
+                    .and_then(|d| d.abilities.get(n as usize));
+                // Discard-to-draw (Trade): only with a thin hand and a deck
+                // that can afford it.
+                if draws && ab.is_some_and(|a| !a.cost.is_empty()) {
+                    let name = &obs.info(s.top()).name;
+                    let used = obs
+                        .active(me)
+                        .into_iter()
+                        .chain(obs.bench(me))
+                        .filter(|x| {
+                            &obs.info(x.top()).name == name
+                                && x.abilities_turn == obs.turn()
+                                && x.abilities_used != 0
+                        })
+                        .count();
+                    let cap = if obs.deck_len(me) > 28 { 2 } else { 1 };
+                    if used >= cap
+                        || obs.hand().len() > 5
+                        || (Self::has_opponent(obs) && obs.deck_len(me) <= 14)
+                    {
+                        return None;
+                    }
+                    return Some(84);
+                }
+                // Subjugating Chains: only to bring up an attacker that does
+                // more than the Active.
+                if ab.is_some_and(|a| {
+                    matches!(
+                        a.steps.first(),
+                        Some(Step::Switch {
+                            who: tcg_effects::Who::You,
+                            ..
+                        })
+                    )
+                }) {
+                    let Some(Step::Switch { filter, .. }) = ab.and_then(|a| a.steps.first()) else {
+                        unreachable!()
+                    };
+                    let defending = obs.active(1 - me);
+                    let better = obs.bench(me).iter().any(|b| {
+                        let mut poisoned = b.clone();
+                        poisoned.cond.poisoned = true;
+                        let bonus = defending.map_or(0, |d| Self::tool_bonus(obs, &poisoned, d));
+                        let d = Self::damage(obs, b, true) + bonus;
+                        obs.catalog().matches(obs.idx(b.top()), filter)
+                            && d > active_dmg
+                            && d >= 100
+                    });
+                    if !better {
+                        return None;
+                    }
+                    return Some(86);
+                }
                 85
             }
             Action::PlayTrainer(c) => {
@@ -294,6 +416,26 @@ impl Goldfish {
                         }
                     }
                     (_, "Rare Candy") => 88,
+                    (_, "Transformation Tome") => {
+                        // Only to bring in a Basic whose evolution is in hand.
+                        let ready = obs.discard(me).iter().any(|&c| {
+                            let ci = obs.info(c);
+                            ci.is_basic_pokemon()
+                                && obs.hand().iter().any(|&h| {
+                                    obs.info(h).evolves_from.as_deref() == Some(ci.name.as_str())
+                                })
+                        });
+                        let spent = obs
+                            .active(me)
+                            .into_iter()
+                            .chain(obs.bench(me))
+                            .any(|s| Self::spent(obs, s));
+                        if ready && spent {
+                            89
+                        } else {
+                            return None;
+                        }
+                    }
                     (_, "Ultra Ball") => {
                         if obs.hand().len() >= 5
                             || (obs.hand().len() >= 3 && Self::missing_evolution(obs))
@@ -308,7 +450,43 @@ impl Goldfish {
                     {
                         80
                     }
+                    (Kind::Trainer(TrainerKind::Stadium), _)
+                        if Self::stadium_value(obs, c) != 0
+                            || obs
+                                .stadium()
+                                .is_some_and(|st| Self::stadium_value(obs, st) != 0) =>
+                    {
+                        let mine = obs.stadium_owner() == Some(me);
+                        let current = obs.stadium().map_or(0, |st| {
+                            let v = Self::stadium_value(obs, st);
+                            if mine {
+                                v
+                            } else {
+                                v.min(0)
+                            }
+                        });
+                        let v = Self::stadium_value(obs, c);
+                        if v > 0 && v > current {
+                            55 + v / 10
+                        } else {
+                            return None;
+                        }
+                    }
+                    (Kind::Trainer(TrainerKind::Supporter), _)
+                        if Self::finisher(obs, c).is_some() =>
+                    {
+                        if Self::finisher(obs, c) == Some(true) {
+                            78
+                        } else {
+                            return None;
+                        }
+                    }
                     (Kind::Trainer(TrainerKind::Item), _) => 70,
+                    (Kind::Trainer(TrainerKind::Supporter), _)
+                        if Self::accelerates(obs, c) && Self::attacker_short(obs) =>
+                    {
+                        62
+                    }
                     (Kind::Trainer(TrainerKind::Supporter), _) => 45,
                     _ => 30,
                 }
@@ -406,7 +584,14 @@ impl Goldfish {
                 if obs.info(card).coverage == Coverage::Partial {
                     return None;
                 }
-                10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
+                // Night Joker pays its own cost; Memory Helix pays the copy's.
+                let joker =
+                    (0..obs.info(s.top()).attacks.len()).any(|k| obs.copies_benched(s.top(), k));
+                if joker {
+                    10 + Self::attack_value(obs, s, card, n as usize) / 10
+                } else {
+                    10 + (obs.attack_damage(s, card, n as usize, false)? / 10) as i32
+                }
             }
             // Used just before a Seek Inspiration attack (see stack_first).
             Action::UseStadium => return None,
@@ -522,6 +707,204 @@ impl Goldfish {
             })
             .sum();
         total / unseen.len() as i32
+    }
+
+    /// A Trainer that attaches Energy (Janine's Secret Art, N's PP Up).
+    pub(crate) fn accelerates(obs: &Observation, c: Inst) -> bool {
+        obs.info(c)
+            .def
+            .as_ref()
+            .and_then(|d| d.play.as_ref())
+            .is_some_and(|p| {
+                let mut all = Vec::new();
+                Step::walk(&p.steps, &mut all);
+                all.iter().any(|st| matches!(st, Step::Attach { .. }))
+            })
+    }
+
+    /// An evolved Pokémon or Pokémon ex in play can't pay for any attack.
+    pub(crate) fn attacker_short(obs: &Observation) -> bool {
+        obs.active(obs.me)
+            .into_iter()
+            .chain(obs.bench(obs.me))
+            .filter(|s| {
+                let i = obs.info(s.top());
+                i.ex || i.stage() != Some(Stage::Basic)
+            })
+            .any(|s| {
+                let prov = obs.provided(s);
+                !obs.info(s.top())
+                    .attacks
+                    .iter()
+                    .any(|a| can_pay(&a.cost, &prov))
+            })
+    }
+
+    /// How much a Stadium helps you now (negative: it helps the opponent).
+    /// Covers Gravity Mountain, N's Castle and Team Rocket's Watchtower.
+    pub(crate) fn stadium_value(obs: &Observation, st: Inst) -> i32 {
+        let Some(def) = obs.info(st).def.as_ref() else {
+            return 0;
+        };
+        let me = obs.me;
+        let side =
+            |p: u8| -> Vec<&Slot> { obs.active(p).into_iter().chain(obs.bench(p)).collect() };
+        let mut v = 0;
+        for c in def.continuous.iter() {
+            match c {
+                Continuous::HpForStage { stage, .. } => {
+                    let n = |p: u8| {
+                        side(p)
+                            .iter()
+                            .filter(|s| obs.info(s.top()).stage() == Some(*stage))
+                            .map(|s| if obs.info(s.top()).ex { 2 } else { 1 })
+                            .sum::<i32>()
+                    };
+                    v += 40 * (n(1 - me) - n(me));
+                }
+                Continuous::NoAbilitiesFor { filter } => {
+                    let n = |p: u8| {
+                        side(p)
+                            .iter()
+                            .filter(|s| {
+                                !obs.info(s.top()).abilities.is_empty()
+                                    && obs.catalog().matches(obs.idx(s.top()), filter)
+                            })
+                            .count() as i32
+                    };
+                    v += 30 * (n(1 - me) - n(me));
+                }
+                Continuous::NoRetreatFor { filter } => {
+                    let n = |p: u8| {
+                        side(p)
+                            .iter()
+                            .filter(|s| obs.catalog().matches(obs.idx(s.top()), filter))
+                            .count() as i32
+                    };
+                    v += 8 * (n(me) - n(1 - me));
+                }
+                _ => {}
+            }
+        }
+        v
+    }
+
+    /// A Supporter whose only effect is more damage this turn (Black Belt's
+    /// Training). `Some(true)`: it turns this turn's attack into a Knock Out;
+    /// `Some(false)`: hold it; `None`: not such a card.
+    pub(crate) fn finisher(obs: &Observation, c: Inst) -> Option<bool> {
+        let steps = obs.info(c).def.as_ref()?.play.as_ref()?.steps.clone();
+        let (amount, defender_ex) = match steps.first()? {
+            Step::NextTurn {
+                effect:
+                    tcg_effects::NextTurnEffect::AttacksDoMore {
+                        amount,
+                        defender_ex,
+                        ..
+                    },
+                during: tcg_effects::During::ThisTurn,
+                ..
+            } if steps.len() == 1 => (*amount, *defender_ex),
+            _ => return None,
+        };
+        let me = obs.me;
+        let (Some(a), Some(d)) = (obs.active(me), obs.active(1 - me)) else {
+            return Some(false);
+        };
+        if defender_ex && !obs.info(d.top()).ex {
+            return Some(false);
+        }
+        let left = obs.max_hp(d).saturating_sub(d.damage);
+        let dmg = Self::damage_this_turn(obs, a) + Self::tool_bonus(obs, a, d);
+        Some(dmg > 0 && dmg < left && dmg + amount >= left)
+    }
+
+    /// Damage the attacker's Tool adds against the Defending Pokémon
+    /// (Binding Mochi while Poisoned, Brave Bangle against an ex).
+    pub(crate) fn tool_bonus(obs: &Observation, a: &Slot, d: &Slot) -> u16 {
+        let Some(t) = a.tool else { return 0 };
+        let ai = obs.info(a.top());
+        let di = obs.info(d.top());
+        obs.info(t).def.as_ref().map_or(0, |def| {
+            def.continuous
+                .iter()
+                .map(|c| match c {
+                    Continuous::AttackBonus {
+                        amount,
+                        defender_ex,
+                        no_rule_box,
+                        holder_poisoned,
+                        holder,
+                        ..
+                    } if (!defender_ex || di.ex)
+                        && (!no_rule_box || !ai.rule_box)
+                        && (!holder_poisoned || a.cond.poisoned)
+                        && holder.as_ref().is_none_or(|h| *h == ai.name) =>
+                    {
+                        *amount
+                    }
+                    _ => 0,
+                })
+                .sum()
+        })
+    }
+
+    /// A Basic whose only Abilities fire when it's played onto the Bench and
+    /// have been used (Meowth ex after Last-Ditch Catch).
+    pub(crate) fn spent(obs: &Observation, s: &Slot) -> bool {
+        let info = obs.info(s.top());
+        info.is_basic_pokemon()
+            && s.energy.is_empty()
+            && info.def.as_ref().is_some_and(|d| {
+                !d.abilities.is_empty()
+                    && d.abilities
+                        .iter()
+                        .all(|a| a.trigger == tcg_effects::Trigger::OnPlayToBench)
+            })
+    }
+
+    /// Transformation Tome: bring in the Basic whose evolution is in hand
+    /// (N's Darumaka with N's Darmanitan), else the one we want most.
+    pub(crate) fn tome_in(obs: &Observation, d: &Decision) -> usize {
+        (0..d.options.len())
+            .max_by_key(|&i| match d.options[i] {
+                Opt::Card(c) => {
+                    let name = &obs.info(c).name;
+                    let evo = obs
+                        .hand()
+                        .iter()
+                        .any(|&h| obs.info(h).evolves_from.as_deref() == Some(name.as_str()));
+                    // A line not yet in play first (Darumaka over a 4th Zorua).
+                    let fresh = !obs
+                        .active(obs.me)
+                        .into_iter()
+                        .chain(obs.bench(obs.me))
+                        .any(|s| obs.info(s.stack[0]).name == *name);
+                    (evo as i32) * 1000 + (fresh as i32) * 500 + Self::want(obs, c)
+                }
+                _ => i32::MIN,
+            })
+            .unwrap_or(0)
+    }
+
+    /// Transformation Tome: swap out a spent Pokémon that has done its job
+    /// (Meowth ex after Last-Ditch Catch): a Basic with no attack worth
+    /// using and no Energy, from the Bench before the Active.
+    pub(crate) fn tome_out(obs: &Observation, d: &Decision) -> usize {
+        let active = obs.active(obs.me).map(|a| a.id);
+        (0..d.options.len())
+            .min_by_key(|&i| match d.options[i] {
+                Opt::Slot(id) => obs.slot(obs.me, id).map_or(i32::MAX, |s| {
+                    let info = obs.info(s.top());
+                    (if Self::spent(obs, s) { -1000 } else { 0 })
+                        + 100 * s.energy.len() as i32
+                        + i32::from(Self::top_attack(obs, s)) / 10
+                        + if Some(id) == active { 50 } else { 0 }
+                        + if info.ex { 0 } else { 20 }
+                }),
+                _ => i32::MAX,
+            })
+            .unwrap_or(0)
     }
 
     /// The copied attack that does the most (Seek Inspiration).
@@ -962,6 +1345,8 @@ impl Player for Goldfish {
                 vec![Self::stack_first(obs, d, best.1)]
             }
             Prompt::CopyAttack => vec![Self::copy_attack_choice(obs, d)],
+            Prompt::TomeIn => vec![Self::tome_in(obs, d)],
+            Prompt::TomeOut => vec![Self::tome_out(obs, d)],
             Prompt::SetupActive => {
                 // Start with the Basic we least want on the Bench: no line, no Ability, cheap retreat.
                 let mut idx: Vec<(i32, usize)> = d

@@ -460,7 +460,11 @@ impl Catalog {
             && f.ex.is_none_or(|e| c.ex == e)
             && f.mega.is_none_or(|m| c.mega == m)
             && f.tera.is_none_or(|t| c.tera == t)
-            && f.name.as_ref().is_none_or(|n| &c.name == n);
+            && f.name.as_ref().is_none_or(|n| &c.name == n)
+            && f.name_prefix
+                .as_ref()
+                .is_none_or(|n| c.name.starts_with(n.as_str()))
+            && f.not_name.as_ref().is_none_or(|n| &c.name != n);
         ok && (f.any_of.is_empty() || f.any_of.iter().any(|g| self.matches(i, g)))
     }
 

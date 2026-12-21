@@ -1,0 +1,7 @@
+name = "Black Belt's Training"
+text = '''
+During this turn, attacks used by your Pokémon do 40 more damage to your opponent's Active Pokémon ex (before applying Weakness and Resistance).'''
+status = "provisional"
+
+[play]
+steps = [{ next_turn = { effect = { attacks_do_more = { amount = 40, defender_ex = true } }, during = "this_turn" } }]

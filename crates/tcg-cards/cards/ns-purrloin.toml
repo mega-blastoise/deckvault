@@ -1,0 +1,10 @@
+name = "N's Purrloin"
+text = '''
+Attack Thieving Swipe [Darkness,Colorless] 30: Your opponent reveals their hand, and you choose a card you find there and put it on the bottom of their deck.'''
+status = "provisional"
+
+# Approximation: the chosen card is discarded instead of going to the bottom
+# of the deck (either way it leaves the opponent's hand).
+[[attacks]]
+name = "Thieving Swipe"
+steps = [{ discard_from_opponent_hand = { max = 1 } }]
