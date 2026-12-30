@@ -1,5 +1,5 @@
 use pokemon_mcp_server::registry::ToolRegistry;
-use pokemon_mcp_server::registry::tool::{Tool, ToolError};
+use pokemon_mcp_server::registry::tool::{Tool, ToolAnnotations, ToolError};
 use pokemon_mcp_server::protocol::mcp::{CallToolResult, Content};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -13,6 +13,10 @@ impl Tool for PingTool {
     fn name(&self) -> &str { "ping_tool" }
     fn description(&self) -> &str { "Returns pong" }
     fn input_schema(&self) -> Value { json!({"type": "object", "properties": {}}) }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
+    }
 
     async fn execute(&self, _arguments: Value) -> Result<CallToolResult, ToolError> {
         Ok(CallToolResult {
@@ -29,6 +33,10 @@ impl Tool for FailTool {
     fn name(&self) -> &str { "fail_tool" }
     fn description(&self) -> &str { "Always fails" }
     fn input_schema(&self) -> Value { json!({"type": "object"}) }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
+    }
 
     async fn execute(&self, _arguments: Value) -> Result<CallToolResult, ToolError> {
         Err(ToolError::ExecutionFailed("intentional failure".to_string()))

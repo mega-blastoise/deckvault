@@ -8,7 +8,7 @@ use crate::domains::deck::{
     deck_from_arguments, deck_input_schema_properties, EnrichedDeck, EnrichedDeckCard,
 };
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 pub struct LoadDeckTool {
     db: Arc<Database>,
@@ -34,6 +34,10 @@ impl Tool for LoadDeckTool {
 
     fn input_schema(&self) -> Value {
         json!({ "type": "object", "properties": deck_input_schema_properties() })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {

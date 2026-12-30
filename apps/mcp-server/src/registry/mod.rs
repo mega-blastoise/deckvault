@@ -1,7 +1,7 @@
 pub mod tool;
 
 use crate::protocol::mcp::CallToolResult;
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 use std::collections::HashMap;
 use serde_json::Value;
@@ -39,6 +39,7 @@ impl ToolRegistry {
                 name: t.name().to_string(),
                 description: t.description().to_string(),
                 input_schema: t.input_schema(),
+                annotations: t.annotations(),
             })
             .collect()
     }
@@ -65,4 +66,5 @@ pub struct ToolInfo {
     pub name: String,
     pub description: String,
     pub input_schema: Value,
+    pub annotations: ToolAnnotations,
 }

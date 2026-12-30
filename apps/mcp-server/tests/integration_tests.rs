@@ -112,6 +112,28 @@ fn tools_list_returns_all_pokemon_tools() {
     );
 }
 
+#[test]
+fn tools_list_annotates_every_tool() {
+    let mut proc = McpProcess::spawn();
+    let response = proc.send(r#"{"jsonrpc":"2.0","method":"tools/list","id":3}"#);
+    let json: serde_json::Value = serde_json::from_str(&response).unwrap();
+    let tools = json["result"]["tools"].as_array().unwrap();
+    assert!(!tools.is_empty());
+
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        let annotations = &tool["annotations"];
+        assert_eq!(annotations["readOnlyHint"], true, "{name} readOnlyHint");
+        assert_eq!(annotations["destructiveHint"], false, "{name} destructiveHint");
+        assert_eq!(annotations["idempotentHint"], true, "{name} idempotentHint");
+        assert_eq!(
+            annotations["openWorldHint"],
+            name == "get_price_info",
+            "{name} openWorldHint"
+        );
+    }
+}
+
 // ── tools/call search_cards ──────────────────────────────────────────────────
 
 #[test]

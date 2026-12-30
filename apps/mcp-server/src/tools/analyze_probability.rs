@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use crate::domains::db::Database;
 use crate::domains::deck::{deck_from_arguments, deck_input_schema_properties};
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +98,10 @@ impl Tool for AnalyzeProbabilityTool {
             "description": "Optional list of card IDs to highlight at the top of the report"
         });
         json!({ "type": "object", "properties": properties })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {
