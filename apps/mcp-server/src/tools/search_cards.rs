@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use crate::domains::db::Database;
 use crate::domains::card::PokemonCard;
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 pub struct SearchCardsTool {
     db: Arc<Database>,
@@ -71,6 +71,10 @@ impl Tool for SearchCardsTool {
                 }
             }
         })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {

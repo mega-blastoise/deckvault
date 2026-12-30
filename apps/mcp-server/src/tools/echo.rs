@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 #[allow(dead_code)]
 pub struct EchoTool;
@@ -27,6 +27,10 @@ impl Tool for EchoTool {
             },
             "required": ["message"]
         })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {

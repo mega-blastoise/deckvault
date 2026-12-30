@@ -7,7 +7,7 @@ use crate::domains::db::Database;
 use crate::domains::deck::validate_deck;
 use crate::domains::decklist::{deck_to_toml, import_decklist};
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 pub struct ImportDecklistTool {
     db: Arc<Database>,
@@ -49,6 +49,10 @@ impl Tool for ImportDecklistTool {
                 }
             }
         })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {

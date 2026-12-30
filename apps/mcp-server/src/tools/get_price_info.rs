@@ -1,7 +1,7 @@
 use crate::domains::db::Database;
 use crate::domains::pricing::PricingClient;
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -38,6 +38,14 @@ impl Tool for GetPriceInfoTool {
             },
             "required": ["id"]
         })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        // Calls api.pokemontcg.io for live prices.
+        ToolAnnotations {
+            open_world_hint: true,
+            ..ToolAnnotations::READ_ONLY_LOCAL
+        }
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {

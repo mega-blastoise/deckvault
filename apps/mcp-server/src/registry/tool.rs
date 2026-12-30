@@ -33,6 +33,27 @@ impl From<DomainError> for ToolError {
     }
 }
 
+/// MCP tool annotations: hints that tell a client how a tool behaves.
+/// Added in a protocol version after 2024-11-05; older clients ignore them.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolAnnotations {
+    pub read_only_hint: bool,
+    pub destructive_hint: bool,
+    pub idempotent_hint: bool,
+    pub open_world_hint: bool,
+}
+
+impl ToolAnnotations {
+    /// The common case: reads local data only.
+    pub const READ_ONLY_LOCAL: Self = Self {
+        read_only_hint: true,
+        destructive_hint: false,
+        idempotent_hint: true,
+        open_world_hint: false,
+    };
+}
+
 #[async_trait]
 pub trait Tool: Send + Sync {
     /// Unique name used in `tools/call` requests (e.g., "search_cards")
@@ -43,6 +64,9 @@ pub trait Tool: Send + Sync {
 
     /// JSON Schema describing the tool's expected input parameters
     fn input_schema(&self) -> Value;
+
+    /// Behavior hints sent with `tools/list`. No default, so every tool has to answer.
+    fn annotations(&self) -> ToolAnnotations;
 
     /// Execute the tool with the given arguments, returning MCP content
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError>;

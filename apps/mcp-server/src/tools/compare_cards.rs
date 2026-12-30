@@ -1,7 +1,7 @@
 use crate::domains::db::Database;
 use crate::domains::card::PokemonCard;
 use crate::protocol::mcp::{CallToolResult, Content};
-use crate::registry::tool::{Tool, ToolError};
+use crate::registry::tool::{Tool, ToolAnnotations, ToolError};
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -34,6 +34,10 @@ impl Tool for CompareCardsTool {
             },
             "required": ["card_id_1", "card_id_2"]
         })
+    }
+
+    fn annotations(&self) -> ToolAnnotations {
+        ToolAnnotations::READ_ONLY_LOCAL
     }
 
     async fn execute(&self, arguments: Value) -> Result<CallToolResult, ToolError> {
